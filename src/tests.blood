@@ -69,7 +69,7 @@ test "progress state roundtrips and resets in MemFs" {
         let exs = Vec.new<Exercise>()
         exs.push(ex1)
         exs.push(ex2)
-        let m = Manifest { format_version: 1, blood_version: "0.0.19", exercises: exs }
+        let m = Manifest { format_version: 1, blood_version: "0.0.20", exercises: exs }
 
         std.sys.Fs.make_dir_all("/ws/exercises/00_intro")?
         std.sys.write_text("/ws/exercises/00_intro/intro1.blood", "// starter 1")?

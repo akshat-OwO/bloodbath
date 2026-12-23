@@ -14,7 +14,7 @@
 
 ### 1. Install the Blood toolchain
 
-Make sure `blood` (`0.0.19`) is installed and on your `PATH` (or at `~/.blood/bin/blood`):
+Make sure `blood` (`0.0.20`) is installed and on your `PATH` (or at `~/.blood/bin/blood`):
 
 ```sh
 curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh && sh install.sh

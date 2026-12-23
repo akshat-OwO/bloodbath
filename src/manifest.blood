@@ -31,7 +31,7 @@ pub struct Exercise {
 @derive(std.Json)
 pub struct Manifest {
     format_version: u64 = 1,
-    blood_version: str = "0.0.19",
+    blood_version: str = "0.0.20",
     exercises: Vec<Exercise>,
 }
 
