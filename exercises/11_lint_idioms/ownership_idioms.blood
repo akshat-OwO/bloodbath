@@ -1,0 +1,54 @@
+namespace lesson
+
+// Ownership & Copy Idioms (`blood lint`).
+//
+// This module compiles and passes its tests, BUT `blood lint` flags three
+// ownership/performance anti-patterns:
+//   1. `unmarked_copy`: `Metric` holds only `Copy` fields (`u64`) and should
+//      declare `@derive(Copy, std.Eq)` so reads copy rather than move.
+//   2. `redundant_self_copy`: cloning a `u64` (or a `Copy` struct) is pure
+//      noise because reads already copy it for free.
+//   3. `needless_clone`: cloning an owned `str` or `Vec` at its last use
+//      allocates unnecessarily when it can be moved directly for free.
+//
+// Fix every lint warning without changing behavior!
+
+@derive(std.Eq)
+pub struct Metric {
+    hits: u64,
+    misses: u64,
+}
+
+pub fn total_requests(m: Metric) -> u64 {
+    let h = m.hits.clone()
+    let ms = m.misses.clone()
+    h + ms
+}
+
+pub fn promote_label(move label: str) -> str {
+    let out = label.clone()
+    out
+}
+
+pub fn merge_tags(move left: Vec<str>, move right: Vec<str>) -> Vec<str> {
+    let out = left.clone()
+    for tag in move right {
+        out.push(move tag)
+    }
+    out
+}
+
+test "computes metric totals without redundant copies" {
+    let m = Metric { hits: 19, misses: 5 }
+    assert total_requests(m) == 24
+}
+
+test "moves owned labels and tags without needless clones" {
+    let name = "checkout-api"
+    assert promote_label(move name) == "checkout-api"
+
+    let a: Vec<str> = ["fast", "zero-copy"]
+    let b: Vec<str> = ["idiomatic"]
+    let merged = merge_tags(move a, move b)
+    assert merged == ["fast", "zero-copy", "idiomatic"]
+}

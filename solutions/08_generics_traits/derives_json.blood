@@ -1,0 +1,43 @@
+namespace lesson
+
+@derive(Copy, std.Eq, std.Hash)
+pub struct EndpointKey {
+    port: u16,
+    zone: u8,
+}
+
+@derive(std.Json, std.Eq)
+pub struct ServiceConfig {
+    name: str,
+    port: u16,
+    enabled: bool = true,
+}
+
+pub fn round_trip_config(cfg: ServiceConfig) -> ServiceConfig fails { std.json.Bad } {
+    let encoded = std.json.encode<ServiceConfig>(cfg)
+    std.json.decode<ServiceConfig>(encoded)?
+}
+
+test "uses derived Copy, Eq, and Hash key in a Map" {
+    let counts = Map.new<EndpointKey, u64>()
+    let k1 = EndpointKey { port: 8080u16, zone: 1u8 }
+    let k2 = EndpointKey { port: 8443u16, zone: 2u8 }
+    counts.insert(k1, 10)
+    counts.insert(k2, 25)
+    assert counts.contains(k1)
+    assert counts.get(k1)? == 10
+    assert counts.get(k2)? == 25
+    assert k1 != k2
+}
+
+test "round-trips ServiceConfig through std.json" {
+    let cfg = ServiceConfig { name: "gateway", port: 9000u16, enabled: false }
+    let decoded = round_trip_config(cfg)?
+    assert decoded == cfg
+}
+
+test "applies struct default when optional JSON field is omitted" {
+    let raw = "{\"name\":\"worker\",\"port\":7000}"
+    let decoded = std.json.decode<ServiceConfig>(raw)?
+    assert decoded == ServiceConfig { name: "worker", port: 7000u16, enabled: true }
+}

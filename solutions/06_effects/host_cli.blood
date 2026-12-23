@@ -1,0 +1,19 @@
+namespace lesson
+
+pub fn format_banner(count: u64) -> str {
+    "bloodbath ready: ${count} items\n"
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let msg = format_banner(3)
+        let buf = std.bytes.Bytes.with_capacity(msg.len())
+        buf.push_str(msg)
+        try {
+            std.sys.Stdio.write_out(buf.view_of())?
+            0
+        } catch {
+            std.sys.IoError { .. } => 1,
+        }
+    }
+}

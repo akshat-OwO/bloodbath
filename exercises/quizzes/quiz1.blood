@@ -1,0 +1,99 @@
+namespace lesson
+
+// Quiz 1 — Synthesizing Chapters 01–03
+//
+// Build a small order-receipt calculator combining:
+//   - Refinement type `Discount` (`0..=50` percent) validated via `Discount.check`
+//   - Enum `Pricing` with unit, positional, and named variants + exhaustive `match` + `is`
+//   - Struct `OrderLine` with default `qty: u64 = 1` and method `OrderLine.subtotal`
+//   - `Vec<OrderLine>`, list comprehensions, `Map<str, u64>`, and stateful `loop`
+//
+// TODO:
+//   1. Implement `OrderLine.subtotal(line: OrderLine) -> u64`:
+//      - `.Standard` => `line.unit_cents * line.qty`
+//      - `.Clearance(pct)` => `(line.unit_cents * line.qty) * (100 - pct) / 100`
+//      - `.Bundle { min_qty, off_cents }` =>
+//            let base = line.unit_cents * line.qty
+//            if line.qty >= min_qty && base >= off_cents { base - off_cents } else { base }
+//   2. Implement `discounted_names(lines: Vec<OrderLine>) -> Vec<str>` using a
+//      list comprehension to collect cloned names of lines whose `pricing` is
+//      NOT `.Standard` (hint: `!(l.pricing is .Standard)`).
+//   3. Implement `category_totals(lines: Vec<OrderLine>) -> Map<str, u64>` summing
+//      each line's `subtotal()` per `line.category`.
+//   4. Implement `receipt_total(lines: Vec<OrderLine>, coupon_pct: u64) -> Option<u64>`:
+//      - Validate `coupon_pct` with `Discount.check(coupon_pct)` (return `.None` if > 50).
+//      - Sum line subtotals with a stateful `loop (i: u64 = 0, acc: u64 = 0)`.
+//      - Return `.Some(gross * (100 - pct) / 100)`.
+
+pub type Discount = u64 where self <= 50
+
+@derive(Copy)
+pub enum Pricing {
+    Standard,
+    Clearance(Discount),
+    Bundle { min_qty: u64, off_cents: u64 },
+}
+
+pub struct OrderLine {
+    name: str,
+    category: str,
+    unit_cents: u64,
+    qty: u64 = 1,
+    pricing: Pricing = .Standard,
+}
+
+pub fn OrderLine.subtotal(line: OrderLine) -> u64 {
+    let _ = line
+    0
+}
+
+pub fn discounted_names(lines: Vec<OrderLine>) -> Vec<str> {
+    let _ = lines
+    Vec.new<str>()
+}
+
+pub fn category_totals(lines: Vec<OrderLine>) -> Map<str, u64> {
+    let _ = lines
+    Map.new<str, u64>()
+}
+
+pub fn receipt_total(lines: Vec<OrderLine>, coupon_pct: u64) -> Option<u64> {
+    let _ = lines
+    let _ = coupon_pct
+    .None
+}
+
+test "calculates line subtotals across pricing tiers" {
+    let .Some(twenty) = Discount.check(20) else {
+        assert false
+        return
+    }
+    let a = OrderLine { name: "notebook", category: "paper", unit_cents: 500 }
+    let b = OrderLine { name: "pen", category: "ink", unit_cents: 200, qty: 3, pricing: .Clearance(twenty) }
+    let c = OrderLine { name: "binder", category: "paper", unit_cents: 400, qty: 2, pricing: .Bundle { min_qty: 2, off_cents: 150 } }
+    assert a.subtotal() == 500
+    assert b.subtotal() == 480
+    assert c.subtotal() == 650
+}
+
+test "builds receipt totals and category breakdown" {
+    let .Some(twenty) = Discount.check(20) else {
+        assert false
+        return
+    }
+    let lines: Vec<OrderLine> = [
+        OrderLine { name: "notebook", category: "paper", unit_cents: 500 },
+        OrderLine { name: "pen", category: "ink", unit_cents: 200, qty: 3, pricing: .Clearance(twenty) },
+        OrderLine { name: "binder", category: "paper", unit_cents: 400, qty: 2, pricing: .Bundle { min_qty: 2, off_cents: 150 } },
+    ]
+    assert discounted_names(lines) == ["pen", "binder"]
+
+    let totals = category_totals(lines)
+    assert totals.lookup("paper") == .Some(1150)
+    assert totals.lookup("ink") == .Some(480)
+
+    // Gross = 500 + 480 + 650 = 1630; 10% coupon => 1467
+    assert receipt_total(lines, 10) == .Some(1467)
+    // Coupon > 50% is rejected safely by Discount.check
+    assert receipt_total(lines, 60) == .None
+}

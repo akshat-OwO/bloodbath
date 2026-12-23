@@ -1,0 +1,43 @@
+namespace lesson
+
+// `Map<K, V>` is in the prelude:
+//   - `m.insert(move k, move v)` inserts or replaces a key-value pair
+//   - `m.get_view(k)` returns `Option<view V>` without cloning (use `.to_owned()` to copy out; `m.lookup(k)` returns `Option<V>`)
+//   - `m.shift_remove(k)` removes a key while preserving insertion order of remaining keys
+//
+// TODO:
+//   1. Implement `word_counts`: count how many times each word appears in `words`.
+//      Use `counts.get_view(w)` to check the current count and `counts.insert(...)`.
+//   2. Implement `drop_preserving_order`: remove `key` from `mut counts` using
+//      `shift_remove` and return the removed `Option<u64>`.
+
+pub fn word_counts(words: Vec<str>) -> Map<str, u64> {
+    let _ = words
+    Map.new<str, u64>()
+}
+
+pub fn drop_preserving_order(mut counts: Map<str, u64>, key: str) -> Option<u64> {
+    let _ = counts.len()
+    let _ = key
+    .None
+}
+
+test "counts word frequencies in a map" {
+    let words: Vec<str> = ["red", "blue", "red", "green", "blue", "red"]
+    let counts = word_counts(words)
+    assert counts.len() == 3
+    assert counts.lookup("red") == .Some(3)
+    assert counts.lookup("blue") == .Some(2)
+    assert counts.lookup("green") == .Some(1)
+    assert counts.get_view("yellow").is_none()
+}
+
+test "removes entry while preserving insertion order" {
+    let words: Vec<str> = ["alpha", "beta", "gamma", "delta"]
+    let counts = word_counts(words)
+    let removed = drop_preserving_order(mut counts, "beta")
+    assert removed == .Some(1)
+    assert counts.len() == 3
+    let remaining = [k.clone() for k in counts.keys_view()]
+    assert remaining == ["alpha", "gamma", "delta"]
+}

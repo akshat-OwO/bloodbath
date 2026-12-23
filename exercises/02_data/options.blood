@@ -1,0 +1,47 @@
+namespace lesson
+
+// `Option<T>` represents an optional value using `.Some(v)` and `.None`
+// (never bare `Some(v)`).
+//
+// Idiomatic tools for `Option<T>`:
+//   - `opt ?? fallback`                        — unwrap or use default
+//   - `let .Some(v) = opt else { return ... }` — bind or exit early
+//   - `opt.map { move v => ... }`              — transform an owned Option
+//
+// TODO:
+//   1. Implement `port_or_default` using `??` with fallback `8080`.
+//   2. Implement `sum_pair` using `let .Some(...) = ... else { return 0 }`
+//      to return `a + b` when both are present, or `0` if either is `.None`.
+//   3. Implement `double_opt` using `.map { move v => v * 2 }`.
+
+pub fn port_or_default(port: Option<u64>) -> u64 {
+    let _ = port
+    0
+}
+
+pub fn sum_pair(a: Option<u64>, b: Option<u64>) -> u64 {
+    let _ = a
+    let _ = b
+    0
+}
+
+pub fn double_opt(move n: Option<u64>) -> Option<u64> {
+    let _ = n
+    .None
+}
+
+test "falls back cleanly with double question mark" {
+    assert port_or_default(.Some(3000)) == 3000
+    assert port_or_default(.None) == 8080
+}
+
+test "extracts optional pair with let else" {
+    assert sum_pair(.Some(14), .Some(28)) == 42
+    assert sum_pair(.Some(14), .None) == 0
+    assert sum_pair(.None, .Some(28)) == 0
+}
+
+test "transforms optional value with map" {
+    assert double_opt(.Some(21)) == .Some(42)
+    assert double_opt(.None) == .None
+}

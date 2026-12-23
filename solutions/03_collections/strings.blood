@@ -1,0 +1,40 @@
+namespace lesson
+
+pub fn clean_tags(raw: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    for part in raw.split(",") {
+        let t = part.trim()
+        if !t.is_empty() {
+            out.push("#${t}")
+        }
+    }
+    out
+}
+
+pub fn char_count(s: str) -> u64 {
+    let count: u64 = 0
+    for _ in s.chars() {
+        count = count + 1
+    }
+    count
+}
+
+pub fn safe_prefix(s: str, max_bytes: u64) -> str {
+    let limit = if max_bytes > s.len() { s.len() } else { max_bytes }
+    let cut = s.floor_char_boundary(limit)
+    let prefix: view str = s[0..cut]
+    prefix.to_owned()
+}
+
+test "normalizes comma separated tags" {
+    assert clean_tags(" blood,  lang , , fast ") == ["#blood", "#lang", "#fast"]
+    assert clean_tags("  , ") == Vec.new<str>()
+}
+
+test "counts unicode scalar values and slices safely" {
+    // "café" is 5 UTF-8 bytes ("é" is 2 bytes) but 4 Unicode scalar values.
+    assert char_count("café") == 4
+    assert safe_prefix("café", 4) == "caf"
+    assert safe_prefix("café", 5) == "café"
+    assert safe_prefix("café", 99) == "café"
+}

@@ -1,0 +1,507 @@
+namespace bloodbath
+
+pub const DEFAULT_TIMEOUT_NS: u64 = 25_000_000_000
+
+pub struct CheckReport {
+    ok: bool,
+    diagnostics: Vec<str>,
+    raw: str,
+    timed_out: bool,
+    elapsed_ms: u64,
+}
+
+pub struct TestChoiceReport {
+    name: str,
+    engine: str,
+    refusal: str,
+    cached: bool,
+    stop: str,
+    detail: str,
+    stdout: str,
+    stderr: str,
+}
+
+pub struct TestReport {
+    ok: bool,
+    picked: u64,
+    executed: u64,
+    cached: u64,
+    passed: u64,
+    failed: u64,
+    refused: u64,
+    choices: Vec<TestChoiceReport>,
+    raw: str,
+    timed_out: bool,
+    elapsed_ms: u64,
+}
+
+pub struct LintFindingReport {
+    rule: str,
+    severity: str,
+    def_name: str,
+    message: str,
+    suggestion: str,
+    file: str,
+    line: u64,
+    col: u64,
+}
+
+pub struct LintReport {
+    ok: bool,
+    count: u64,
+    warnings: u64,
+    findings: Vec<LintFindingReport>,
+    raw: str,
+    timed_out: bool,
+    elapsed_ms: u64,
+}
+
+pub struct RunReport {
+    ok: bool,
+    exit_code: u8,
+    stdout: str,
+    stderr: str,
+    timed_out: bool,
+    elapsed_ms: u64,
+}
+
+pub enum CompilerError {
+    NotFound { msg: str },
+}
+
+pub fn resolve_blood_bin(override_bin: str) -> str needs { std.sys.Env, std.sys.Fs } fails { CompilerError } {
+    if !override_bin.is_empty() {
+        if std.sys.Fs.exists(override_bin) ?? false {
+            return override_bin.clone()
+        }
+        fail CompilerError.NotFound { msg: "specified --blood-bin `${override_bin}` does not exist" }
+    }
+    if std.sys.Env.var("BLOOD_BIN") is .Some(env_bin) {
+        if !env_bin.is_empty() && (std.sys.Fs.exists(env_bin) ?? false) {
+            return env_bin
+        }
+    }
+    if std.sys.Env.var("PATH") is .Some(path_env) {
+        let parts = path_env.split(":")
+        for dir in parts {
+            if !dir.is_empty() {
+                let cand = std.path.join(dir, "blood")
+                if std.sys.Fs.exists(cand) ?? false {
+                    return cand
+                }
+            }
+        }
+    }
+    if std.sys.Env.var("HOME") is .Some(home) {
+        let cand = std.path.join(std.path.join(std.path.join(home, ".blood"), "bin"), "blood")
+        if std.sys.Fs.exists(cand) ?? false {
+            return cand
+        }
+    }
+    fail CompilerError.NotFound {
+        msg: "could not find the `blood` compiler. Install from https://blood-lang.org/ or set BLOOD_BIN."
+    }
+}
+
+pub struct CompilerTarget {
+    blood_bin: str,
+    sandbox_dir: str,
+    db_dir: str,
+}
+
+pub fn build_env_with_overrides(extra: Vec<str>) -> Option<Vec<str>> needs { std.sys.Env } {
+    if extra.is_empty() {
+        return .None
+    }
+    let vars = std.sys.Env.vars_bytes()
+    let out = Vec.new<str>()
+    let override_keys = Set.new<str>()
+    for entry in extra {
+        let eq = try { entry.find("=")? } catch { std.NotFound => entry.len() }
+        let k: view str = entry[0..eq]
+        override_keys.insert(k.to_owned())
+    }
+    for entry in vars {
+        let k_opt: Option<str> = try { .Some(entry.key.to_str()?) } catch { std.Malformed { .. } => .None }
+        let v_opt: Option<str> = try { .Some(entry.value.to_str()?) } catch { std.Malformed { .. } => .None }
+        if k_opt is .Some(k) {
+            if v_opt is .Some(v) {
+                if !k.is_empty() && !override_keys.contains(k) {
+                    out.push("${k}=${v}")
+                }
+            }
+        }
+    }
+    for entry in extra {
+        out.push(entry.clone())
+    }
+    .Some(out)
+}
+
+fn exit_is_zero(e: std.sys.Exit) -> bool {
+    match e {
+        .Code { code } => code == 0,
+        _ => false,
+    }
+}
+
+fn exit_code_u8(e: std.sys.Exit) -> u8 {
+    match e {
+        .Code { code } => code,
+        .Signal { number } => 128u8 + number,
+        .Unknown => 1,
+    }
+}
+
+fn combine_raw(stdout: str, stderr: str) -> str {
+    let s = stdout.trim()
+    let e = stderr.trim()
+    if s.is_empty() { return e }
+    if e.is_empty() { return s }
+    "${s}\n${e}"
+}
+
+pub fn blood_version(blood_bin: str) -> str needs { std.sys.Process } {
+    let args = Vec.new<str>()
+    args.push("--version")
+    let cmd = std.sys.Command {
+        program: blood_bin.clone(),
+        args,
+        cwd: "",
+        stdout: .Capture,
+        stderr: .Capture,
+        timeout_ns: 5_000_000_000,
+    }
+    let out = try { std.sys.Process.run_status(cmd)? } catch {
+        std.sys.IoError { .. } => return "unknown",
+    }
+    combine_raw(out.stdout, out.stderr)
+}
+
+pub fn run_blood_check(blood_bin: str, sandbox_dir: str, db_dir: str) -> CheckReport needs { std.sys.Process } {
+    let args = Vec.new<str>()
+    args.push("--db")
+    args.push(db_dir.clone())
+    args.push("--no-color")
+    args.push("--json")
+    args.push("check")
+    let cmd = std.sys.Command {
+        program: blood_bin.clone(),
+        args,
+        cwd: sandbox_dir.clone(),
+        stdout: .Capture,
+        stderr: .Capture,
+        timeout_ns: DEFAULT_TIMEOUT_NS,
+    }
+    let out = try { std.sys.Process.run_status(cmd)? } catch {
+        std.sys.IoError { kind, path } => {
+            let timed = kind == .TimedOut
+            let msg = if timed { "blood check timed out" } else { "failed to invoke blood check (${path})" }
+            let d = Vec.new<str>()
+            d.push(msg.clone())
+            return CheckReport { ok: false, diagnostics: d, raw: msg, timed_out: timed, elapsed_ms: 0 }
+        }
+    }
+    if out.timed_out {
+        let d = Vec.new<str>()
+        d.push("blood check timed out")
+        return CheckReport { ok: false, diagnostics: d, raw: "blood check timed out", timed_out: true, elapsed_ms: out.elapsed_ms }
+    }
+    parse_check_json(out.stdout, out.stderr, exit_is_zero(out.status), out.elapsed_ms)
+}
+
+pub fn parse_check_json(stdout: str, stderr: str, zero_exit: bool, elapsed_ms: u64) -> CheckReport {
+    let raw = combine_raw(stdout, stderr)
+    let json_line = find_json_line(stdout)
+    if !json_line.is_empty() {
+        let c = std.json.Cursor.new(json_line)
+        let parsed: Option<CheckReport> = try {
+            let ok_flag = c.bool_or("ok", false)?
+            let diags = Vec.new<str>()
+            if c.opt_field("diagnostics")? is .Some(arr) {
+                let cur = arr
+                while cur.next_elem()? is .Some(el) {
+                    diags.push(el.as_str()?)
+                }
+            }
+            let final_ok = ok_flag && zero_exit
+            if !final_ok && diags.is_empty() && !raw.is_empty() {
+                diags.push(raw.clone())
+            }
+            .Some(CheckReport {
+                ok: final_ok,
+                diagnostics: diags,
+                raw: raw.clone(),
+                timed_out: false,
+                elapsed_ms,
+            })
+        } catch {
+            std.json.Bad { .. } => .None,
+        }
+        if parsed is .Some(rep) {
+            return rep
+        }
+    }
+    let diags = Vec.new<str>()
+    if !zero_exit && !raw.is_empty() {
+        diags.push(raw.clone())
+    }
+    CheckReport {
+        ok: zero_exit,
+        diagnostics: diags,
+        raw,
+        timed_out: false,
+        elapsed_ms,
+    }
+}
+
+pub fn run_blood_test(
+    target: CompilerTarget,
+    seeds: str,
+    no_cache: bool,
+) -> TestReport needs { std.sys.Process, std.sys.Env } {
+    let args = Vec.new<str>()
+    args.push("--db")
+    args.push(target.db_dir.clone())
+    args.push("--no-color")
+    args.push("--json")
+    args.push("test")
+    if !seeds.is_empty() {
+        args.push("--seeds")
+        args.push(seeds.clone())
+    }
+    let extra_env = Vec.new<str>()
+    extra_env.push("BLOOD_TEST_VM=1")
+    if no_cache {
+        extra_env.push("BLOOD_NO_VERDICT_CACHE=1")
+    }
+    let cmd = std.sys.Command {
+        program: target.blood_bin.clone(),
+        args,
+        cwd: target.sandbox_dir.clone(),
+        env: build_env_with_overrides(extra_env),
+        stdout: .Capture,
+        stderr: .Capture,
+        timeout_ns: DEFAULT_TIMEOUT_NS,
+    }
+    let out = try { std.sys.Process.run_status(cmd)? } catch {
+        std.sys.IoError { kind, path } => {
+            let timed = kind == .TimedOut
+            let msg = if timed {
+                "blood test timed out (possible infinite loop)"
+            } else {
+                "failed to invoke blood test (${path})"
+            }
+            return TestReport {
+                ok: false, picked: 0, executed: 0, cached: 0, passed: 0, failed: 0, refused: 0,
+                choices: Vec.new<TestChoiceReport>(), raw: msg, timed_out: timed, elapsed_ms: 0,
+            }
+        }
+    }
+    if out.timed_out {
+        return TestReport {
+            ok: false, picked: 0, executed: 0, cached: 0, passed: 0, failed: 0, refused: 0,
+            choices: Vec.new<TestChoiceReport>(),
+            raw: "blood test timed out (possible infinite loop)",
+            timed_out: true,
+            elapsed_ms: out.elapsed_ms,
+        }
+    }
+    parse_test_json(out.stdout, out.stderr, exit_is_zero(out.status), out.elapsed_ms)
+}
+
+pub fn parse_test_json(stdout: str, stderr: str, zero_exit: bool, elapsed_ms: u64) -> TestReport {
+    let raw = combine_raw(stdout, stderr)
+    let json_line = find_json_line(stdout)
+    if !json_line.is_empty() {
+        let c = std.json.Cursor.new(json_line)
+        let parsed: Option<TestReport> = try {
+            let ok_flag = c.bool_or("ok", false)?
+            let picked = c.u64_or("picked", 0)?
+            let executed = c.u64_or("executed", 0)?
+            let cached = c.u64_or("cached", 0)?
+            let passed = c.u64_or("passed", 0)?
+            let failed = c.u64_or("failed", 0)?
+            let refused = c.u64_or("refused", 0)?
+            let choices = Vec.new<TestChoiceReport>()
+            if c.opt_field("choices")? is .Some(arr) {
+                let cur = arr
+                while cur.next_elem()? is .Some(el) {
+                    let name = el.str_or("name", "")?
+                    let engine = el.str_or("engine", "")?
+                    let refusal = el.str_or("refusal", "")?
+                    let is_cached = el.bool_or("cached", false)?
+                    let stop = ""
+                    let detail = ""
+                    let t_stdout = ""
+                    let t_stderr = ""
+                    if el.opt_field("observation")? is .Some(obs) {
+                        stop = obs.str_or("stop", "")?
+                        detail = obs.str_or("detail", "")?
+                        t_stdout = obs.str_or("stdout", "")?
+                        t_stderr = obs.str_or("stderr", "")?
+                    }
+                    choices.push(TestChoiceReport {
+                        name, engine, refusal, cached: is_cached, stop, detail,
+                        stdout: t_stdout, stderr: t_stderr,
+                    })
+                }
+            }
+            let final_ok = ok_flag && zero_exit && failed == 0 && refused == 0
+            .Some(TestReport {
+                ok: final_ok,
+                picked, executed, cached, passed, failed, refused,
+                choices,
+                raw: raw.clone(),
+                timed_out: false,
+                elapsed_ms,
+            })
+        } catch {
+            std.json.Bad { .. } => .None,
+        }
+        if parsed is .Some(rep) {
+            return rep
+        }
+    }
+    TestReport {
+        ok: false, picked: 0, executed: 0, cached: 0, passed: 0, failed: 0, refused: 0,
+        choices: Vec.new<TestChoiceReport>(),
+        raw,
+        timed_out: false,
+        elapsed_ms,
+    }
+}
+
+pub fn run_blood_lint(blood_bin: str, sandbox_dir: str, db_dir: str) -> LintReport needs { std.sys.Process } {
+    let args = Vec.new<str>()
+    args.push("--db")
+    args.push(db_dir.clone())
+    args.push("--no-color")
+    args.push("--json")
+    args.push("lint")
+    let cmd = std.sys.Command {
+        program: blood_bin.clone(),
+        args,
+        cwd: sandbox_dir.clone(),
+        stdout: .Capture,
+        stderr: .Capture,
+        timeout_ns: DEFAULT_TIMEOUT_NS,
+    }
+    let out = try { std.sys.Process.run_status(cmd)? } catch {
+        std.sys.IoError { kind, path } => {
+            let timed = kind == .TimedOut
+            let msg = if timed { "blood lint timed out" } else { "failed to invoke blood lint (${path})" }
+            return LintReport {
+                ok: false, count: 0, warnings: 0, findings: Vec.new<LintFindingReport>(),
+                raw: msg, timed_out: timed, elapsed_ms: 0,
+            }
+        }
+    }
+    if out.timed_out {
+        return LintReport {
+            ok: false, count: 0, warnings: 0, findings: Vec.new<LintFindingReport>(),
+            raw: "blood lint timed out", timed_out: true, elapsed_ms: out.elapsed_ms,
+        }
+    }
+    parse_lint_json(out.stdout, out.stderr, exit_is_zero(out.status), out.elapsed_ms)
+}
+
+pub fn parse_lint_json(stdout: str, stderr: str, zero_exit: bool, elapsed_ms: u64) -> LintReport {
+    let raw = combine_raw(stdout, stderr)
+    let json_line = find_json_line(stdout)
+    if !json_line.is_empty() {
+        let c = std.json.Cursor.new(json_line)
+        let parsed: Option<LintReport> = try {
+            let count = c.u64_or("count", 0)?
+            let warnings = c.u64_or("warnings", 0)?
+            let findings = Vec.new<LintFindingReport>()
+            if c.opt_field("findings")? is .Some(arr) {
+                let cur = arr
+                while cur.next_elem()? is .Some(el) {
+                    let rule = el.str_or("rule", "")?
+                    let severity = el.str_or("severity", "warning")?
+                    let def_name = el.str_or("def_name", "")?
+                    let message = el.str_or("message", "")?
+                    let suggestion = el.str_or("suggestion", "")?
+                    let file = ""
+                    let line: u64 = 0
+                    let col: u64 = 0
+                    if el.opt_field("span")? is .Some(sp) {
+                        file = sp.str_or("file", "")?
+                        line = sp.u64_or("line", 0)?
+                        col = sp.u64_or("col", 0)?
+                    }
+                    findings.push(LintFindingReport {
+                        rule, severity, def_name, message, suggestion, file, line, col,
+                    })
+                }
+            }
+            let final_ok = zero_exit && count == 0 && warnings == 0
+            .Some(LintReport {
+                ok: final_ok, count, warnings, findings, raw: raw.clone(),
+                timed_out: false, elapsed_ms,
+            })
+        } catch {
+            std.json.Bad { .. } => .None,
+        }
+        if parsed is .Some(rep) {
+            return rep
+        }
+    }
+    LintReport {
+        ok: zero_exit, count: 0, warnings: 0, findings: Vec.new<LintFindingReport>(),
+        raw, timed_out: false, elapsed_ms,
+    }
+}
+
+pub fn run_blood_entry(target: CompilerTarget, entry: str) -> RunReport needs { std.sys.Process } {
+    let args = Vec.new<str>()
+    args.push("--db")
+    args.push(target.db_dir.clone())
+    args.push("--no-color")
+    args.push("run")
+    args.push(entry.clone())
+    let cmd = std.sys.Command {
+        program: target.blood_bin.clone(),
+        args,
+        cwd: target.sandbox_dir.clone(),
+        stdout: .Capture,
+        stderr: .Capture,
+        timeout_ns: DEFAULT_TIMEOUT_NS,
+    }
+    let out = try { std.sys.Process.run_status(cmd)? } catch {
+        std.sys.IoError { kind, path } => {
+            let timed = kind == .TimedOut
+            let msg = if timed { "blood run timed out" } else { "failed to invoke blood run (${path})" }
+            return RunReport {
+                ok: false, exit_code: 1, stdout: "", stderr: msg,
+                timed_out: timed, elapsed_ms: 0,
+            }
+        }
+    }
+    RunReport {
+        ok: !out.timed_out && exit_is_zero(out.status),
+        exit_code: exit_code_u8(out.status),
+        stdout: out.stdout,
+        stderr: out.stderr,
+        timed_out: out.timed_out,
+        elapsed_ms: out.elapsed_ms,
+    }
+}
+
+fn find_json_line(stdout: str) -> str {
+    let trimmed = stdout.trim()
+    if trimmed.starts_with("{") && trimmed.ends_with("}") {
+        return trimmed
+    }
+    let lines = trimmed.lines()
+    let i = lines.len()
+    while i > 0 {
+        i = i - 1
+        let line = lines[i].trim()
+        if line.starts_with("{") && line.ends_with("}") {
+            return line
+        }
+    }
+    ""
+}

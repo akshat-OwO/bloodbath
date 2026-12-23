@@ -1,0 +1,60 @@
+namespace lesson
+
+// Blood Lint Clinic (`blood lint`).
+//
+// This module compiles and passes all tests right now, BUT `blood lint`
+// reports multiple correctness and effect-row findings:
+//   1. `empty_catch_swallow`: `parse_port_or_default` silently swallows
+//      `std.Malformed` with `{}` instead of returning a fallback directly.
+//   2. `unused_local`: a dead local variable is computed and never read.
+//   3. `unused_fails`: `clamp_port` declares `fails { std.Malformed }` even
+//      though it never fails.
+//   4. `unused_needs`: `format_endpoint` declares `needs { std.sys.Clock }`
+//      even though it never touches the clock.
+//
+// Fix all four lint findings while keeping all tests passing!
+// (Remember to also clean up any test calls that only existed for the
+// unnecessary `fails` or `needs` rows.)
+
+pub fn parse_port_or_default(raw: str, fallback: u64) -> u64 {
+    let port = fallback
+    try {
+        port = std.num.parse_u64(raw)?
+    } catch {
+        std.Malformed { .. } => {},
+        std.Overflow => {},
+    }
+    port
+}
+
+pub fn clamp_port(port: u64) -> u64 fails { std.Malformed } {
+    let unused_span = port + 1
+    if port < 1024 {
+        1024
+    } else if port > 65535 {
+        65535
+    } else {
+        port
+    }
+}
+
+pub fn format_endpoint(host: str, port: u64) -> str needs { std.sys.Clock } {
+    "${host}:${port}"
+}
+
+test "parses port with explicit fallback" {
+    assert parse_port_or_default("8080", 3000) == 8080
+    assert parse_port_or_default("not-a-port", 3000) == 3000
+}
+
+test "clamps and formats endpoints cleanly" {
+    let p1 = clamp_port(80)?
+    let p2 = clamp_port(90000)?
+    let p3 = clamp_port(8443)?
+    assert p1 == 1024
+    assert p2 == 65535
+    assert p3 == 8443
+    provide { std.sys.Clock.Fixed } {
+        assert format_endpoint("localhost", p3) == "localhost:8443"
+    }
+}

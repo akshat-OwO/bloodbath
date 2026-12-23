@@ -1,0 +1,37 @@
+namespace lesson
+
+// Functions return their final expression implicitly (no `return` or `;` needed).
+// `if` / `else` is an expression that produces a value.
+// `requires` and `ensures` declare executable pre- and post-conditions.
+//
+// TODO:
+//   1. Complete `classify_temp` with an `if` / `else if` / `else` expression:
+//      - `< 0`  -> "freezing"
+//      - `< 20` -> "mild"
+//      - else   -> "warm"
+//   2. Fix `clamp_score` so it never exceeds `max_score` (right now it violates
+//      its own `ensures { r => r <= max_score }` contract!).
+
+pub fn classify_temp(celsius: i64) -> str {
+    "unknown"
+}
+
+pub fn clamp_score(score: u64, max_score: u64) -> u64
+    requires max_score > 0
+    ensures { r => r <= max_score }
+{
+    score
+}
+
+test "classifies temperatures with if expression" {
+    assert classify_temp(-5) == "freezing"
+    assert classify_temp(0) == "mild"
+    assert classify_temp(19) == "mild"
+    assert classify_temp(25) == "warm"
+}
+
+test "clamps score within contract bounds" {
+    assert clamp_score(42, 100) == 42
+    assert clamp_score(135, 100) == 100
+    assert clamp_score(0, 10) == 0
+}

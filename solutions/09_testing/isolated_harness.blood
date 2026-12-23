@@ -1,0 +1,46 @@
+namespace lesson
+
+pub fn record_checkpoint(
+    path: str,
+    label: str,
+) -> u64 needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let ts = std.sys.Clock.now()
+    let prev = if std.sys.Fs.exists(path)? {
+        std.sys.Fs.read_text(path)?
+    } else {
+        ""
+    }
+    let updated = "${prev}${ts}:${label}\n"
+    std.sys.write_text(path, updated)?
+    std.sys.Stdio.write_out("saved ${label} @ ${ts}\n")?
+    ts
+}
+
+test "records checkpoint to MemFs and Stdio.Capture with Clock.Test" {
+    provide { std.sys.MemFs, std.sys.Clock.Test, std.sys.Stdio.Capture } {
+        std.sys.Fs.make_dir_all("/state")?
+        std.sys.Clock.Test.advance(std.time.millis(50))
+        let ts = record_checkpoint("/state/checkpoints.log", "boot")?
+        assert ts == 50_000_000
+        let file = std.sys.Fs.read_text("/state/checkpoints.log")?
+        assert file == "50000000:boot\n"
+        let out = std.sys.Stdio.Capture.stdout_text()?
+        assert out == "saved boot @ 50000000\n"
+    }
+}
+
+test "appends multiple checkpoints across clock advances" {
+    provide { std.sys.MemFs, std.sys.Clock.Test, std.sys.Stdio.Capture } {
+        std.sys.Clock.Test.advance(std.time.millis(10))
+        let t1 = record_checkpoint("/run.log", "init")?
+        std.sys.Clock.Test.advance(std.time.millis(25))
+        let t2 = record_checkpoint("/run.log", "ready")?
+        assert t1 == 10_000_000
+        assert t2 == 35_000_000
+
+        let file = std.sys.Fs.read_text("/run.log")?
+        assert file == "10000000:init\n35000000:ready\n"
+        let out = std.sys.Stdio.Capture.stdout_text()?
+        assert out == "saved init @ 10000000\nsaved ready @ 35000000\n"
+    }
+}

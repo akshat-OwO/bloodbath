@@ -1,0 +1,61 @@
+namespace lesson
+
+// Exercise: Generic helpers over `linear` types using `?Discard`
+//
+// In Blood, a plain generic parameter `<T>` on a function implicitly requires
+// `T: Discard` (meaning the function is allowed to silently drop a `T`).
+// A `linear` struct like `Ticket` does NOT implement `Discard` — it must be
+// explicitly consumed once.
+//
+// To let a generic helper accept BOTH ordinary and `linear` values, relax the
+// implicit bound with `?Discard`: `fn helper<T: ?Discard>(...)`.
+//
+// TODO: Add `: ?Discard` bounds to `swap_pair` and `consume_with` so they work
+// with the linear `Ticket` type as well as ordinary values.
+//
+// See `blood guide language` and `blood guide ownership`.
+
+pub linear struct Ticket {
+    id: u64,
+}
+
+pub fn Ticket.issue(id: u64) -> Ticket {
+    Ticket { id }
+}
+
+pub fn Ticket.redeem(move t: Ticket) -> u64 {
+    let Ticket { id } = move t
+    id
+}
+
+// TODO: Allow `A` and `B` to be linear types using `?Discard`.
+pub fn swap_pair<A, B>(move a: A, move b: B) -> (B, A) {
+    (move b, move a)
+}
+
+// TODO: Allow `T` to be a linear type using `?Discard`.
+pub fn consume_with<T, R>(move value: T, f: (move T) -> R) -> R {
+    f(move value)
+}
+
+test "swaps a linear Ticket with a regular value" {
+    let ticket = Ticket.issue(77)
+    let swapped = swap_pair(move ticket, "vip")
+    let (label, moved_ticket) = move swapped
+    assert label == "vip"
+    assert Ticket.redeem(move moved_ticket) == 77
+}
+
+test "consumes a linear Ticket through a generic callback" {
+    let ticket = Ticket.issue(404)
+    let id = consume_with(move ticket) { move t => Ticket.redeem(move t) }
+    assert id == 404
+}
+
+test "still works on ordinary Discard types" {
+    let pair = swap_pair(10u64, "ten")
+    assert pair.0 == "ten"
+    assert pair.1 == 10u64
+    let doubled = consume_with(21u64) { move n => n * 2 }
+    assert doubled == 42u64
+}

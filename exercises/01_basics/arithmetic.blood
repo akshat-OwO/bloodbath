@@ -1,0 +1,35 @@
+namespace lesson
+
+// Integer arithmetic in Blood is checked by default: overflowing `+`, `-`, or `*`
+// triggers an `integer_overflow` runtime trap.
+//
+// Use `@overflow(wrap)` when modular wraparound is intentional, and use explicit
+// conversion methods (`.to_i64()`, `.to_u64()`, `.to_u8()`) instead of `as`.
+//
+// TODO:
+//   1. Add `@overflow(wrap)` to `wrap_add_u8` so `250u8 + 10u8` wraps to `4u8`.
+//   2. Implement `signed_delta` using `.to_i64()` to return `after - before`.
+//   3. Implement `byte_to_wide` using `.to_u64()` to widen a `u8` and add `offset`.
+
+pub fn wrap_add_u8(a: u8, b: u8) -> u8 {
+    a + b
+}
+
+pub fn signed_delta(before: u64, after: u64) -> i64 {
+    0
+}
+
+pub fn byte_to_wide(b: u8, offset: u64) -> u64 {
+    0
+}
+
+test "wraps u8 addition without trapping" {
+    assert wrap_add_u8(250, 10) == 4
+    assert wrap_add_u8(100, 50) == 150
+}
+
+test "computes signed delta and widens with explicit conversions" {
+    assert signed_delta(100, 75) == -25
+    assert signed_delta(40, 95) == 55
+    assert byte_to_wide(200, 1000) == 1200
+}

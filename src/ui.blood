@@ -1,0 +1,214 @@
+namespace bloodbath
+
+@derive(Copy, std.Eq)
+pub struct Palette {
+    color: bool,
+}
+
+pub fn make_palette(no_color_flag: bool) -> Palette needs { std.sys.Env, std.sys.Stdio } {
+    if no_color_flag {
+        return Palette { color: false }
+    }
+    if std.sys.Env.var("NO_COLOR") is .Some(v) {
+        if !v.is_empty() {
+            return Palette { color: false }
+        }
+    }
+    Palette { color: std.sys.Stdio.is_tty(1) }
+}
+
+pub fn c_crimson(p: Palette, s: str) -> str {
+    if !p.color { return s.clone() }
+    "\x1b[1;38;2;220;31;58m${s}\x1b[0m"
+}
+
+pub fn c_green(p: Palette, s: str) -> str {
+    if !p.color { return s.clone() }
+    "\x1b[1;32m${s}\x1b[0m"
+}
+
+pub fn c_yellow(p: Palette, s: str) -> str {
+    if !p.color { return s.clone() }
+    "\x1b[33m${s}\x1b[0m"
+}
+
+pub fn c_cyan(p: Palette, s: str) -> str {
+    if !p.color { return s.clone() }
+    "\x1b[36m${s}\x1b[0m"
+}
+
+pub fn c_bold(p: Palette, s: str) -> str {
+    if !p.color { return s.clone() }
+    "\x1b[1m${s}\x1b[0m"
+}
+
+pub fn c_dim(p: Palette, s: str) -> str {
+    if !p.color { return s.clone() }
+    "\x1b[2m${s}\x1b[0m"
+}
+
+pub struct DiffSide {
+    label: str,
+    text: str,
+}
+
+pub fn print_str(s: str) needs { std.sys.Stdio } {
+    let b = std.bytes.Bytes.with_capacity(s.len())
+    b.push_str(s)
+    try { std.sys.Stdio.write_out(b)? } catch {
+        std.sys.IoError { path, .. } => std.sys.Stdio.eprintln("stdout write error (${path})"),
+    }
+}
+
+pub fn println(s: str) needs { std.sys.Stdio } {
+    print_str("${s}\n")
+}
+
+pub fn clear_screen(p: Palette) needs { std.sys.Stdio } {
+    if p.color {
+        print_str("\x1b[2J\x1b[H")
+    } else {
+        println("")
+        println("============================================================")
+    }
+}
+
+pub fn progress_bar(done: u64, total: u64, width: u64) -> str {
+    let filled: u64 = if total == 0 { 0 } else { (done * width) / total }
+    let b = std.bytes.Bytes.with_capacity(width + 4)
+    b.push_byte('[')
+    let i: u64 = 0
+    while i < width {
+        if i < filled {
+            b.push_byte('#')
+        } else {
+            b.push_byte('-')
+        }
+        i = i + 1
+    }
+    b.push_byte(']')
+    try { std.bytes.Bytes.into_str(move b)? } catch { std.Malformed { .. } => "[]" }
+}
+
+pub fn render_exercise_screen(
+    p: Palette,
+    m: Manifest,
+    st: ProgressState,
+    ex: Exercise,
+    res: VerifyResult,
+    lint_strict: bool,
+) needs { std.sys.Stdio } {
+    let done = done_count(m, st)
+    let total = m.exercises.len()
+    let bar = progress_bar(done, total, 24)
+    let header = "${c_crimson(p, "bloodbath")}  ${bar}  ${done}/${total}"
+    println(header)
+    println("${c_dim(p, ex.chapter)} · ${c_bold(p, ex.chapter_title)}")
+    println("")
+    println("${c_crimson(p, "›")} ${c_bold(p, ex.path)}  ${c_dim(p, "(${ex.id} · mode: ${ex.mode})")}")
+    println("  ${ex.goal}")
+    println("")
+
+    if res.passed {
+        println("${c_green(p, "✓")} ${c_bold(p, ex.id)} passed · ${res.summary}")
+        if !ex.takeaway.is_empty() {
+            println("")
+            println("  ${c_cyan(p, "Takeaway:")} ${ex.takeaway}")
+        }
+        println("  ${c_dim(p, "Compare with reference:")} ${ex.solution}")
+        if !res.lint_notes.is_empty() {
+            println("")
+            println("  ${c_yellow(p, "Optional blood lint suggestions:")}")
+            for note in res.lint_notes {
+                println("    ${c_dim(p, note)}")
+            }
+        }
+    } else {
+        println("${c_crimson(p, "✗")} ${c_bold(p, ex.id)} failed [${res.stage}] · ${res.summary}")
+        println("")
+        for d in res.details {
+            println(d)
+        }
+    }
+
+    println("")
+    let lint_label = if lint_strict { "[x] lint:ON" } else { "[x] lint:off" }
+    if res.passed {
+        println(c_dim(p, "  [n] next   [s] solution   [d] diff   [r] reset   [l] list   ${lint_label}   [q] quit"))
+    } else {
+        println(c_dim(p, "  [h] hint   [c] rerun   [l] list   [r] reset   [s] solution   ${lint_label}   [q] quit"))
+    }
+}
+
+pub fn render_list(p: Palette, m: Manifest, st: ProgressState, chapter_filter: str) needs { std.sys.Stdio } {
+    let done = done_count(m, st)
+    let total = m.exercises.len()
+    let bar = progress_bar(done, total, 28)
+    println("${c_crimson(p, "bloodbath")}  ${bar}  ${done}/${total} complete")
+    println("")
+
+    let last_chapter = ""
+    for ex in m.exercises {
+        if !chapter_filter.is_empty() && !ex.chapter.contains(chapter_filter) && !ex.chapter_title.contains(chapter_filter) {
+            continue
+        }
+        if ex.chapter != last_chapter {
+            if !last_chapter.is_empty() {
+                println("")
+            }
+            println("${c_bold(p, ex.chapter)} — ${ex.chapter_title}")
+            last_chapter = ex.chapter.clone()
+        }
+        let mark = if is_done(st, ex.id) {
+            c_green(p, "[x]")
+        } else if st.current == ex.id {
+            c_crimson(p, "[>]")
+        } else {
+            c_dim(p, "[ ]")
+        }
+        println("  ${mark} ${ex.id}  ${c_dim(p, ex.path)}  — ${ex.title}")
+    }
+}
+
+pub fn render_hints(p: Palette, ex: Exercise, count: u64) needs { std.sys.Stdio } {
+    println("")
+    println("${c_yellow(p, "Hints for")} ${c_bold(p, ex.id)} (${count}/${ex.hints.len()}):")
+    let i: u64 = 0
+    while i < count && i < ex.hints.len() {
+        let num = i + 1
+        println("  ${num}. ${ex.hints[i]}")
+        i = i + 1
+    }
+    if !ex.guide.is_empty() {
+        println("  ${c_dim(p, "Tip: run `blood guide ${ex.guide}` for Blood's built-in docs.")}")
+    }
+}
+
+pub fn render_line_diff(p: Palette, left: DiffSide, right: DiffSide) needs { std.sys.Stdio } {
+    println("${c_dim(p, "--- ${left.label}")}")
+    println("${c_dim(p, "+++ ${right.label}")}")
+    let a = left.text.lines()
+    let b = right.text.lines()
+    let max_len = if a.len() > b.len() { a.len() } else { b.len() }
+    let i: u64 = 0
+    let same = true
+    while i < max_len {
+        let has_a = i < a.len()
+        let has_b = i < b.len()
+        if has_a && has_b && a[i] == b[i] {
+            println("  ${a[i]}")
+        } else {
+            same = false
+            if has_a {
+                println(c_crimson(p, "- ${a[i]}"))
+            }
+            if has_b {
+                println(c_green(p, "+ ${b[i]}"))
+            }
+        }
+        i = i + 1
+    }
+    if same {
+        println(c_green(p, "(identical to reference solution)"))
+    }
+}

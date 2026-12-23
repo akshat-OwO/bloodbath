@@ -1,0 +1,5 @@
+Package {
+    name: "bloodbath",
+    entry: "bloodbath.main",
+    src: "src",
+}

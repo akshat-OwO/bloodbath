@@ -1,0 +1,41 @@
+namespace lesson
+
+// Blood enums support unit, positional, and named-field variants.
+// Wherever the type is known, you can write leading-dot `.Variant`.
+// `match` must be exhaustive — omitting any variant is a compile error!
+// For a quick single-variant check, use `if x is .Open`.
+//
+// TODO:
+//   1. Handle the missing `.Closed { reason, code }` arm in `describe_ticket`
+//      returning `"closed(${code}): ${reason}"`.
+//   2. Complete `is_active` using an `is` pattern check so `.Open` and
+//      `.Snoozed(_)` return `true`, and `.Closed { .. }` returns `false`.
+
+pub enum TicketStatus {
+    Open,
+    Snoozed(u64),
+    Closed { reason: str, code: u64 },
+}
+
+pub fn describe_ticket(status: TicketStatus) -> str {
+    match status {
+        .Open => "open",
+        .Snoozed(hours) => "snoozed ${hours}h",
+    }
+}
+
+pub fn is_active(status: TicketStatus) -> bool {
+    status is .Open
+}
+
+test "describes every ticket status variant" {
+    assert describe_ticket(.Open) == "open"
+    assert describe_ticket(.Snoozed(4)) == "snoozed 4h"
+    assert describe_ticket(.Closed { reason: "fixed", code: 200 }) == "closed(200): fixed"
+}
+
+test "detects active statuses with is pattern" {
+    assert is_active(.Open)
+    assert is_active(.Snoozed(2))
+    assert !is_active(.Closed { reason: "duplicate", code: 409 })
+}

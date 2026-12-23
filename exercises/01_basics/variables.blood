@@ -1,0 +1,24 @@
+namespace lesson
+
+// In Blood:
+//   - Plain `let` is already mutable (there is NO `let mut`).
+//   - Integer literals with no contextual type need a type cue (`let n: u64 = 1` or `1u64`).
+//   - String interpolation supports `"$ident"` and `"${expr}"`.
+//
+// TODO:
+//   1. Fix the invalid `let mut` binding (`let` is already mutable).
+//   2. Give `revision` an explicit `u64` type cue so `untyped_literal` is resolved.
+//   3. Format the summary using string interpolation (`"$label v${revision}: ${count}"`).
+
+pub fn counter_summary(label: str, step: u64) -> str {
+    let mut count = 0
+    count = count + step
+    count = count + step
+    let revision = 1
+    "$label v${revision}: ???"
+}
+
+test "updates counter and formats summary" {
+    assert counter_summary("ticks", 5) == "ticks v1: 10"
+    assert counter_summary("jobs", 3) == "jobs v1: 6"
+}

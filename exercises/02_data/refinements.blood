@@ -1,0 +1,40 @@
+namespace lesson
+
+// A refinement type attaches a predicate directly to a type:
+//   type Percent = u64 where self <= 100
+//
+// Converting an out-of-range value directly traps at runtime, whereas
+// `Percent.check(n)` validates safely and returns `Option<Percent>`.
+//
+// TODO:
+//   1. Define `pub type Percent = u64 where self <= 100`.
+//   2. Implement `safe_percent(n: u64) -> Option<Percent>` using `Percent.check(n)`.
+//   3. Implement `discounted_price(price_cents: u64, raw_pct: u64) -> Option<u64>`:
+//      validate `raw_pct` with `Percent.check`, and if valid return
+//      `.Some(price_cents * (100 - pct) / 100)`, else `.None`.
+
+pub type Percent = u64 where self <= 100
+
+pub fn safe_percent(n: u64) -> Option<Percent> {
+    let _ = n
+    .None
+}
+
+pub fn discounted_price(price_cents: u64, raw_pct: u64) -> Option<u64> {
+    let _ = price_cents
+    let _ = raw_pct
+    .None
+}
+
+test "validates percentages safely with check" {
+    assert safe_percent(0).is_some()
+    assert safe_percent(25).is_some()
+    assert safe_percent(100).is_some()
+    assert safe_percent(101).is_none()
+}
+
+test "applies refined discount without trapping" {
+    assert discounted_price(2000, 25) == .Some(1500)
+    assert discounted_price(2000, 100) == .Some(0)
+    assert discounted_price(2000, 150) == .None
+}

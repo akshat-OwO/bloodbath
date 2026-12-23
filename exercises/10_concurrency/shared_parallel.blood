@@ -1,0 +1,53 @@
+namespace lesson
+
+// Shared state with inline `std.sync.Mutex<T>` and order-preserving `par_map`.
+//
+// `std.sync.Mutex<T>` is a linear zero-heap lock:
+//   - Create with `std.sync.Mutex.new(init)`
+//   - Mutate under the lock with `m.with { mut v => ... }` (placed in a named
+//     helper when invoked from inside a `fork { ... }` block)
+//   - Unwrap and consume the linear lock with `std.sync.Mutex.into_inner(move m)`
+//
+// For pure data-parallel transforms over a slice, `std.tasks.par_map(items, f)`
+// runs work concurrently and preserves input order deterministically.
+
+priv fn add_chunk_to_mutex(acc: view std.sync.Mutex<u64>, chunk: [u64]) {
+    let local: u64 = 0
+    for v in chunk {
+        local = local + v
+    }
+    acc.with { mut total =>
+        total = total + local
+    }
+}
+
+// TODO: Create `let acc = std.sync.Mutex.new<u64>(0)`, fork one task per chunk
+// inside a `scope { ... }` calling `add_chunk_to_mutex(acc, chunks[idx])`,
+// join every task, and return `std.sync.Mutex.into_inner(move acc)`.
+pub fn sum_chunks_mutex(chunks: Vec<Vec<u64>>) -> u64 needs { std.tasks.Tasks } {
+    let acc = std.sync.Mutex.new<u64>(0)
+    let _ = chunks.len()
+    std.sync.Mutex.into_inner(move acc)
+}
+
+// TODO: Use `std.tasks.par_map` to multiply each element of `values` by `factor`.
+pub fn scale_parallel(values: [u64], factor: u64) -> Vec<u64> needs { std.tasks.Tasks } {
+    let _ = values.len()
+    let _ = factor
+    Vec.new<u64>()
+}
+
+test "accumulates chunk sums through scoped mutex" {
+    provide { std.tasks.Tasks.Deterministic } {
+        let chunks: Vec<Vec<u64>> = [[1, 2, 3], [10, 20], [100, 200]]
+        assert sum_chunks_mutex(chunks) == 336
+    }
+}
+
+test "scales slice in order with par_map" {
+    provide { std.tasks.Tasks.Deterministic } {
+        let base: Vec<u64> = [3, 5, 7, 11]
+        let out = scale_parallel(base, 4)
+        assert out == [12, 20, 28, 44]
+    }
+}

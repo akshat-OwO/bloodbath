@@ -1,0 +1,25 @@
+namespace lesson
+
+@overflow(wrap)
+pub fn wrap_add_u8(a: u8, b: u8) -> u8 {
+    a + b
+}
+
+pub fn signed_delta(before: u64, after: u64) -> i64 {
+    after.to_i64() - before.to_i64()
+}
+
+pub fn byte_to_wide(b: u8, offset: u64) -> u64 {
+    b.to_u64() + offset
+}
+
+test "wraps u8 addition without trapping" {
+    assert wrap_add_u8(250, 10) == 4
+    assert wrap_add_u8(100, 50) == 150
+}
+
+test "computes signed delta and widens with explicit conversions" {
+    assert signed_delta(100, 75) == -25
+    assert signed_delta(40, 95) == 55
+    assert byte_to_wide(200, 1000) == 1200
+}

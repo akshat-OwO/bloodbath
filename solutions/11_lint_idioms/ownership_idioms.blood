@@ -1,0 +1,38 @@
+namespace lesson
+
+@derive(Copy, std.Eq)
+pub struct Metric {
+    hits: u64,
+    misses: u64,
+}
+
+pub fn total_requests(m: Metric) -> u64 {
+    m.hits + m.misses
+}
+
+pub fn promote_label(move label: str) -> str {
+    label
+}
+
+pub fn merge_tags(move left: Vec<str>, move right: Vec<str>) -> Vec<str> {
+    let out = left
+    for tag in move right {
+        out.push(move tag)
+    }
+    out
+}
+
+test "computes metric totals without redundant copies" {
+    let m = Metric { hits: 19, misses: 5 }
+    assert total_requests(m) == 24
+}
+
+test "moves owned labels and tags without needless clones" {
+    let name = "checkout-api"
+    assert promote_label(move name) == "checkout-api"
+
+    let a: Vec<str> = ["fast", "zero-copy"]
+    let b: Vec<str> = ["idiomatic"]
+    let merged = merge_tags(move a, move b)
+    assert merged == ["fast", "zero-copy", "idiomatic"]
+}

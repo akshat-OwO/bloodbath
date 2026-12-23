@@ -1,0 +1,79 @@
+namespace lesson
+
+// Exercise: Higher-order functions and second-class inline closures
+//
+// Closures in Blood are **second-class**: they never allocate a heap box and
+// cannot be stored in a `let` binding or returned (`second_class_closure`).
+// Always pass a closure literal directly inline at the call site.
+//
+// Function parameter types use arrow syntax:
+// - `A -> B`          single read-borrowed parameter
+// - `(u64, u64) -> u64` multiple parameters
+//
+// TODO:
+// 1. Fix the closure parameter type of `fold_u64` (it takes two `u64` values
+//    and returns `u64`).
+// 2. Fix `quadruple_plus_one` and `sum_evens` so closures are passed inline at
+//    their call sites instead of stored in `let` bindings.
+//
+// See `blood guide language` and `blood guide ownership`.
+
+pub fn apply_twice(x: u64, f: u64 -> u64) -> u64 {
+    f(f(x))
+}
+
+// TODO: Fix the `combine` closure type to take `(u64, u64) -> u64`.
+pub fn fold_u64(xs: [u64], init: u64, combine: u64 -> u64) -> u64 {
+    let acc = init
+    for x in xs {
+        acc = combine(acc, x)
+    }
+    acc
+}
+
+pub fn count_matching<T>(xs: [T], pred: T -> bool) -> u64 {
+    let hits: u64 = 0
+    for x in xs {
+        if pred(x) {
+            hits = hits + 1
+        }
+    }
+    hits
+}
+
+pub fn quadruple_plus_one(n: u64) -> u64 {
+    // BUG: Closures are second-class and cannot be bound to a local variable!
+    let step = { v: u64 => v * 2 }
+    apply_twice(n, step) + 1
+}
+
+pub fn sum_evens(xs: [u64]) -> u64 {
+    // BUG: Pass the closure inline to `fold_u64` instead of storing it in `add_even`.
+    let add_even = { acc: u64, x: u64 => if x % 2 == 0 { acc + x } else { acc } }
+    fold_u64(xs, 0, add_even)
+}
+
+test "applies inline closure twice" {
+    assert quadruple_plus_one(3) == 13
+    assert apply_twice(5) { n => n + 10 } == 25
+}
+
+test "folds a slice with a two-argument closure" {
+    let nums = Vec.new<u64>()
+    nums.push(1)
+    nums.push(2)
+    nums.push(3)
+    nums.push(4)
+    nums.push(6)
+    assert sum_evens(nums) == 12
+    assert fold_u64(nums, 1) { acc, x => acc * x } == 144
+}
+
+test "counts elements matching an inline predicate" {
+    let words = Vec.new<str>()
+    words.push("ant")
+    words.push("blood")
+    words.push("ox")
+    words.push("viper")
+    assert count_matching(words) { w => w.len() >= 4 } == 2
+}

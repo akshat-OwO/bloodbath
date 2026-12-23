@@ -1,0 +1,52 @@
+namespace lesson
+
+pub fn zigzag_encode(n: i64) -> u64 {
+    if n >= 0 {
+        n.to_u64() * 2
+    } else {
+        (-(n + 1)).to_u64() * 2 + 1
+    }
+}
+
+pub fn zigzag_decode(u: u64) -> i64 {
+    if u % 2 == 0 {
+        (u / 2).to_i64()
+    } else {
+        -((u / 2).to_i64()) - 1
+    }
+}
+
+pub fn pack_pair(hi: u32, lo: u32) -> u64 {
+    (hi.to_u64() << 32) | lo.to_u64()
+}
+
+pub fn unpack_pair(packed: u64) -> (u32, u32) {
+    ((packed >> 32).to_u32(), (packed & 0xFFFF_FFFFu64).to_u32())
+}
+
+test "zigzag round-trips signed integers from tape" (seed: u64, mut t: std.Tape) {
+    let _ = seed
+    let i: u64 = 0
+    while i < 8 {
+        let n = t.int_span(-1_000_000, 1_000_000)
+        let enc = zigzag_encode(n)
+        assert (enc % 2 == 1) == (n < 0)
+        assert zigzag_decode(enc) == n
+        i = i + 1
+    }
+}
+
+test "pack_pair round-trips u32 pairs from tape" (seed: u64, mut t: std.Tape) {
+    let _ = seed
+    let hi = t.draw<u32>()
+    let lo = t.draw<u32>()
+    let packed = pack_pair(hi, lo)
+    let unpacked = unpack_pair(packed)
+    assert unpacked.0 == hi
+    assert unpacked.1 == lo
+
+    let small_hi = t.uint_span(0, 65535).to_u32()
+    let small_lo = t.uint_span(0, 65535).to_u32()
+    let small_unpacked = unpack_pair(pack_pair(small_hi, small_lo))
+    assert small_unpacked == (small_hi, small_lo)
+}

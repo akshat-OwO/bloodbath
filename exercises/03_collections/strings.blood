@@ -1,0 +1,44 @@
+namespace lesson
+
+// `str` is owned UTF-8 text:
+//   - `.trim()` removes leading/trailing whitespace
+//   - `.split(",")` splits into `Vec<str>`
+//   - `.chars()` iterates Unicode scalar values (`u32`)
+//   - `.floor_char_boundary(n)` finds the largest valid UTF-8 byte boundary <= `n`
+//   - Slicing `let prefix: view str = s[0..cut]` borrows safely without trapping
+//
+// TODO:
+//   1. Implement `clean_tags`: split `raw` on `","`, trim each piece, skip empty
+//      pieces, and return a `Vec<str>` of formatted `"#<tag>"` strings.
+//   2. Implement `char_count`: count Unicode scalar values using `for _ in s.chars()`.
+//   3. Implement `safe_prefix`: return the longest valid UTF-8 prefix of `s`
+//      that is at most `max_bytes` bytes long using `.floor_char_boundary`.
+
+pub fn clean_tags(raw: str) -> Vec<str> {
+    let _ = raw
+    Vec.new<str>()
+}
+
+pub fn char_count(s: str) -> u64 {
+    let _ = s
+    0
+}
+
+pub fn safe_prefix(s: str, max_bytes: u64) -> str {
+    let _ = s
+    let _ = max_bytes
+    ""
+}
+
+test "normalizes comma separated tags" {
+    assert clean_tags(" blood,  lang , , fast ") == ["#blood", "#lang", "#fast"]
+    assert clean_tags("  , ") == Vec.new<str>()
+}
+
+test "counts unicode scalar values and slices safely" {
+    // "café" is 5 UTF-8 bytes ("é" is 2 bytes) but 4 Unicode scalar values.
+    assert char_count("café") == 4
+    assert safe_prefix("café", 4) == "caf"
+    assert safe_prefix("café", 5) == "café"
+    assert safe_prefix("café", 99) == "café"
+}

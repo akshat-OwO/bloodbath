@@ -1,0 +1,100 @@
+namespace bloodbath
+
+test "parses blood check json success and failure" {
+    let ok_json = "{\"ok\":true,\"diagnostics\":[]}"
+    let r_ok = parse_check_json(ok_json, "", true, 12)
+    assert r_ok.ok
+    assert r_ok.diagnostics.is_empty()
+
+    let fail_json = "{\"ok\":false,\"diagnostics\":[\"[check] rejected type_mismatch at src/lesson.blood:4:5\"]}"
+    let r_fail = parse_check_json(fail_json, "", false, 15)
+    assert !r_fail.ok
+    assert r_fail.diagnostics.len() == 1
+    assert rewrite_paths(r_fail.diagnostics[0], "exercises/01_basics/variables.blood").contains("exercises/01_basics/variables.blood:4:5")
+}
+
+test "parses blood test json choices and failures" {
+    let pass_json = "{\"ok\":true,\"picked\":1,\"executed\":1,\"cached\":0,\"passed\":1,\"failed\":0,\"refused\":0,\"choices\":[{\"name\":\"lesson.adds\",\"engine\":\"vm\",\"refusal\":\"\",\"cached\":false,\"observation\":{\"stop\":\"Complete\",\"detail\":\"\",\"stdout\":\"\",\"stderr\":\"\"}}]}"
+    let r_pass = parse_test_json(pass_json, "", true, 30)
+    assert r_pass.ok
+    assert r_pass.passed == 1
+    assert r_pass.choices.len() == 1
+    assert r_pass.choices[0].name == "lesson.adds"
+
+    let fail_json = "{\"ok\":false,\"picked\":1,\"executed\":1,\"cached\":0,\"passed\":0,\"failed\":1,\"refused\":0,\"choices\":[{\"name\":\"lesson.adds\",\"engine\":\"vm\",\"refusal\":\"\",\"cached\":false,\"observation\":{\"stop\":\"Failed\",\"detail\":\"assertion_failed: 5 != 99\",\"stdout\":\"\",\"stderr\":\"\"}}]}"
+    let r_fail = parse_test_json(fail_json, "", false, 20)
+    assert !r_fail.ok
+    assert r_fail.failed == 1
+    assert r_fail.choices[0].detail.contains("assertion_failed")
+}
+
+test "parses blood lint json findings" {
+    let clean = "{\"count\":0,\"warnings\":0,\"findings\":[]}"
+    let r_clean = parse_lint_json(clean, "", true, 10)
+    assert r_clean.ok
+    assert r_clean.findings.is_empty()
+
+    let warn = "{\"count\":1,\"warnings\":1,\"findings\":[{\"rule\":\"unused_local\",\"severity\":\"warning\",\"def_name\":\"lesson.f\",\"message\":\"unused\",\"suggestion\":\"drop it\",\"span\":{\"file\":\"src/lesson.blood\",\"line\":4,\"col\":5}}]}"
+    let r_warn = parse_lint_json(warn, "", false, 11)
+    assert !r_warn.ok
+    assert r_warn.findings.len() == 1
+    assert r_warn.findings[0].rule == "unused_local"
+    assert r_warn.findings[0].line == 4
+}
+
+test "progress state roundtrips and resets in MemFs" {
+    provide { std.sys.MemFs } {
+        let ex1 = Exercise {
+            id: "intro1",
+            chapter: "00_intro",
+            chapter_title: "Introduction",
+            title: "Welcome",
+            path: "exercises/00_intro/intro1.blood",
+            solution: "solutions/00_intro/intro1.blood",
+            goal: "Run first test",
+            tests: Vec.new<str>(),
+            hints: Vec.new<str>(),
+        }
+        let ex2 = Exercise {
+            id: "intro2",
+            chapter: "00_intro",
+            chapter_title: "Introduction",
+            title: "Syntax",
+            path: "exercises/00_intro/intro2.blood",
+            solution: "solutions/00_intro/intro2.blood",
+            goal: "Fix syntax",
+            tests: Vec.new<str>(),
+            hints: Vec.new<str>(),
+        }
+        let exs = Vec.new<Exercise>()
+        exs.push(ex1)
+        exs.push(ex2)
+        let m = Manifest { format_version: 1, blood_version: "0.0.19", exercises: exs }
+
+        std.sys.Fs.make_dir_all("/ws/exercises/00_intro")?
+        std.sys.write_text("/ws/exercises/00_intro/intro1.blood", "// starter 1")?
+        std.sys.write_text("/ws/exercises/00_intro/intro2.blood", "// starter 2")?
+        ensure_orig_snapshots("/ws", m)?
+
+        let st = load_state("/ws", m)
+        assert st.current == "intro1"
+        mark_done(mut st, "intro1")
+        save_state("/ws", st)?
+
+        let reloaded = load_state("/ws", m)
+        assert is_done(reloaded, "intro1")
+        assert next_after(m, reloaded, "intro1") == .Some("intro2")
+
+        std.sys.write_text("/ws/exercises/00_intro/intro1.blood", "// edited")?
+        let ok = reset_exercise("/ws", m.exercises[0], mut reloaded)?
+        assert ok
+        assert !is_done(reloaded, "intro1")
+        assert std.sys.Fs.read_text("/ws/exercises/00_intro/intro1.blood")? == "// starter 1"
+    }
+}
+
+test "progress bar renders expected width" {
+    assert progress_bar(0, 10, 10) == "[----------]"
+    assert progress_bar(5, 10, 10) == "[#####-----]"
+    assert progress_bar(10, 10, 10) == "[##########]"
+}

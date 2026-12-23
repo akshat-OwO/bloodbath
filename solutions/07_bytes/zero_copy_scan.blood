@@ -1,0 +1,77 @@
+namespace lesson
+
+pub fn count_non_empty_lines(src: [u8]) -> u64 {
+    let at: u64 = 0
+    let count: u64 = 0
+    while at < src.len {
+        let start = at
+        let end = std.bytes.next_line(src, mut at)
+        let trimmed = std.bytes.trim_ascii(src[start..end])
+        if trimmed.len > 0 {
+            count = count + 1
+        }
+    }
+    count
+}
+
+pub fn header_value(line: str) -> Option<view str> {
+    let total = line.len()
+    let colon = std.bytes.find_byte(line, 0, total, 58u8)
+    if colon == total {
+        return .None
+    }
+    let val_start = colon + 1
+    while val_start < total && line.byte(val_start) == 32u8 {
+        val_start = val_start + 1
+    }
+    let value: view str = line[val_start..total]
+    .Some(value)
+}
+
+pub fn find_header(doc: str, wanted_key: str) -> Option<view str> {
+    let total = doc.len()
+    let at: u64 = 0
+    while at < total {
+        let start = at
+        let end = std.bytes.next_line(doc, mut at)
+        let colon = std.bytes.find_byte(doc, start, end, 58u8)
+        if colon < end {
+            let key: view str = doc[start..colon]
+            if key == wanted_key {
+                let val_start = colon + 1
+                while val_start < end && doc.byte(val_start) == 32u8 {
+                    val_start = val_start + 1
+                }
+                let val: view str = doc[val_start..end]
+                return .Some(val)
+            }
+        }
+    }
+    .None
+}
+
+test "counts non-empty lines across LF and CRLF" {
+    let text = "alpha\n\n  \r\nbeta\r\n   gamma  \n"
+    assert count_non_empty_lines(text) == 3
+    assert count_non_empty_lines("") == 0
+    assert count_non_empty_lines("   \r\n\t\n") == 0
+}
+
+test "extracts header value as a zero-copy view" {
+    let v1: Option<view str> = header_value("Content-Type:   application/json")
+    assert v1 == .Some("application/json")
+    let v2: Option<view str> = header_value("X-Empty:")
+    assert v2 == .Some("")
+    let v3: Option<view str> = header_value("no-colon-here")
+    assert v3 == .None
+}
+
+test "finds matching header across multi-line block" {
+    let headers = "Host: example.org\r\nX-Trace:   abc-123\r\nAccept: */*\r\n"
+    let trace: Option<view str> = find_header(headers, "X-Trace")
+    assert trace == .Some("abc-123")
+    let accept: Option<view str> = find_header(headers, "Accept")
+    assert accept == .Some("*/*")
+    let missing: Option<view str> = find_header(headers, "Authorization")
+    assert missing == .None
+}

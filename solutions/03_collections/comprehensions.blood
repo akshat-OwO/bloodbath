@@ -1,0 +1,38 @@
+namespace lesson
+
+@derive(std.Eq)
+pub struct Entry {
+    name: str,
+    score: u64,
+}
+
+pub fn passing_names(entries: Vec<Entry>, min_score: u64) -> Vec<str> {
+    [e.name.clone() for e in entries if e.score >= min_score]
+}
+
+pub fn top_entries(entries: Vec<Entry>, min_score: u64) -> Vec<Entry> {
+    let kept = entries.filter { e => e.score >= min_score }
+    kept.sort_by { a, b => b.score.cmp(a.score).then_with { => a.name.cmp(b.name) } }
+    kept
+}
+
+test "transforms and filters with list comprehension" {
+    let board: Vec<Entry> = [
+        Entry { name: "ada", score: 92 },
+        Entry { name: "lin", score: 65 },
+        Entry { name: "kai", score: 88 },
+    ]
+    assert passing_names(board, 80) == ["ada", "kai"]
+}
+
+test "filters and sorts records with inline closures" {
+    let board: Vec<Entry> = [
+        Entry { name: "zoe", score: 80 },
+        Entry { name: "ada", score: 95 },
+        Entry { name: "ben", score: 50 },
+        Entry { name: "amy", score: 80 },
+    ]
+    let ranked = top_entries(board, 70)
+    let names = [e.name.clone() for e in ranked]
+    assert names == ["ada", "amy", "zoe"]
+}

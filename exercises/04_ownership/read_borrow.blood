@@ -1,0 +1,42 @@
+namespace lesson
+
+// Exercise: Read-borrows by default
+//
+// In Blood, plain parameters (`board: Scoreboard`) are read-only borrows.
+// You may inspect their fields freely, but you cannot mutate them or move
+// owned fields out of them.
+//
+// Fix both functions below WITHOUT changing their parameter lists:
+// 1. `next_score` should compute and return the new score without mutating `board`.
+// 2. `record_name` should clone `board.name` when pushing into `names`.
+
+pub struct Scoreboard {
+    name: str,
+    points: u64,
+}
+
+pub fn next_score(board: Scoreboard, bonus: u64) -> u64 {
+    // BUG: `board` is a read-borrow, so mutating `board.points` fails check.
+    board.points = board.points + bonus
+    board.points
+}
+
+pub fn record_name(board: Scoreboard, mut names: Vec<str>) {
+    // BUG: `Vec.push` moves its argument, but you cannot move out of a read-borrow.
+    names.push(move board.name)
+}
+
+test "computes next score without mutating read borrow" {
+    let board = Scoreboard { name: "alpha", points: 40 }
+    assert next_score(board, 15) == 55
+    assert board.points == 40
+}
+
+test "records scoreboard name without moving read borrow" {
+    let board = Scoreboard { name: "crimson", points: 10 }
+    let names = Vec.new<str>()
+    record_name(board, mut names)
+    assert names.len() == 1
+    assert names[0] == "crimson"
+    assert board.name == "crimson"
+}

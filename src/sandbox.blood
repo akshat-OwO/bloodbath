@@ -1,0 +1,409 @@
+namespace bloodbath
+
+pub struct VerifyResult {
+    passed: bool,
+    stage: str,
+    summary: str,
+    details: Vec<str>,
+    lint_notes: Vec<str>,
+    passed_tests: u64,
+    elapsed_ms: u64,
+}
+
+pub fn sandbox_dir(root: str) -> str {
+    std.path.join(std.path.join(root, ".bloodbath"), "sandbox")
+}
+
+pub fn sandbox_db_dir(root: str) -> str {
+    std.path.join(std.path.join(root, ".bloodbath"), "db")
+}
+
+pub fn sandbox_src_file(root: str) -> str {
+    std.path.join(std.path.join(sandbox_dir(root), "src"), "lesson.blood")
+}
+
+pub fn rewrite_paths(text: str, learner_path: str) -> str {
+    text.replace("src/lesson.blood", learner_path)
+}
+
+@derive(Copy, std.Eq)
+pub struct VerifyOptions {
+    require_lint: bool = false,
+    no_cache: bool = false,
+}
+
+pub fn read_text_opt(path: str) -> Option<str> needs { std.sys.Fs } {
+    try {
+        .Some(std.sys.Fs.read_text(path)?)
+    } catch {
+        std.sys.IoError { .. } => .None,
+        std.Malformed { .. } => .None,
+    }
+}
+
+pub fn stage_source(root: str, source_text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let sb = sandbox_dir(root)
+    let sb_src = std.path.join(sb, "src")
+    std.sys.Fs.make_dir_all(sb_src)?
+    let pkg_path = std.path.join(sb, "package.blood")
+    let pkg_text = "Package { name: \"lesson\" }\n"
+    let need_pkg = match read_text_opt(pkg_path) {
+        .Some(cur) => cur != pkg_text,
+        .None => true,
+    }
+    if need_pkg {
+        std.sys.write_text(pkg_path, pkg_text)?
+    }
+    let dst = sandbox_src_file(root)
+    let need_src = match read_text_opt(dst) {
+        .Some(cur) => cur != source_text,
+        .None => true,
+    }
+    if need_src {
+        std.sys.write_text(dst, source_text)?
+    }
+}
+
+fn choice_matches_expected(choice_name: str, expected: str) -> bool {
+    choice_name == expected || choice_name == "lesson.${expected}"
+}
+
+fn find_missing_tests(expected: Vec<str>, choices: Vec<TestChoiceReport>) -> Vec<str> {
+    let missing = Vec.new<str>()
+    for want in expected {
+        let found = false
+        for ch in choices {
+            if choice_matches_expected(ch.name, want) && ch.refusal.is_empty() && ch.stop == "Complete" {
+                found = true
+            }
+        }
+        if !found {
+            missing.push(want.clone())
+        }
+    }
+    missing
+}
+
+pub fn format_lint_findings(rep: LintReport, learner_path: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    for f in rep.findings {
+        let loc = if f.line > 0 {
+            let file = rewrite_paths(f.file, learner_path)
+            " at ${file}:${f.line}:${f.col}"
+        } else {
+            ""
+        }
+        let tip = if !f.suggestion.is_empty() { "\n    help: ${f.suggestion}" } else { "" }
+        out.push("[lint:${f.rule}] ${f.message}${loc}${tip}")
+    }
+    if out.is_empty() && !rep.ok && !rep.raw.is_empty() {
+        out.push(rewrite_paths(rep.raw, learner_path))
+    }
+    out
+}
+
+pub fn verify_source(
+    blood_bin: str,
+    root: str,
+    ex: Exercise,
+    source_text: str,
+    learner_path: str,
+    opts: VerifyOptions,
+) -> VerifyResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } {
+    let sb = sandbox_dir(root)
+    let db = sandbox_db_dir(root)
+    let target = CompilerTarget {
+        blood_bin: blood_bin.clone(),
+        sandbox_dir: sb.clone(),
+        db_dir: db.clone(),
+    }
+    try {
+        stage_source(root, source_text)?
+    } catch {
+        std.sys.IoError { path, .. } => {
+            let d = Vec.new<str>()
+            d.push("failed to stage sandbox file: ${path}")
+            return VerifyResult {
+                passed: false, stage: "stage", summary: "sandbox staging failed",
+                details: d, lint_notes: Vec.new<str>(), passed_tests: 0, elapsed_ms: 0,
+            }
+        },
+    }
+
+    let total_ms: u64 = 0
+
+    // Step 1: Always run full `blood check` first so unreached type errors never slip past `blood test`.
+    let chk = run_blood_check(blood_bin, sb, db)
+    total_ms = total_ms + chk.elapsed_ms
+    if !chk.ok {
+        let details = Vec.new<str>()
+        for diag in chk.diagnostics {
+            details.push(rewrite_paths(diag, learner_path))
+        }
+        if details.is_empty() {
+            details.push(rewrite_paths(chk.raw, learner_path))
+        }
+        return VerifyResult {
+            passed: false,
+            stage: "check",
+            summary: if chk.timed_out { "check timed out" } else { "compiler check failed" },
+            details,
+            lint_notes: Vec.new<str>(),
+            passed_tests: 0,
+            elapsed_ms: total_ms,
+        }
+    }
+
+    let passed_tests: u64 = 0
+
+    // Step 2: Mode-specific execution (`run`, `test`, `lint`, `write_tests`).
+    if ex.mode == "run" {
+        let run = run_blood_entry(target, "lesson.main")
+        total_ms = total_ms + run.elapsed_ms
+        if !run.ok {
+            let details = Vec.new<str>()
+            if !run.stdout.trim().is_empty() { details.push("stdout:\n${run.stdout}") }
+            if !run.stderr.trim().is_empty() { details.push("stderr:\n${rewrite_paths(run.stderr, learner_path)}") }
+            return VerifyResult {
+                passed: false,
+                stage: "run",
+                summary: if run.timed_out { "program timed out" } else { "program exited with code ${run.exit_code}" },
+                details,
+                lint_notes: Vec.new<str>(),
+                passed_tests: 0,
+                elapsed_ms: total_ms,
+            }
+        }
+        if !ex.expected_stdout.is_empty() {
+            let got = run.stdout.trim()
+            let want = ex.expected_stdout.trim()
+            if got != want {
+                let details = Vec.new<str>()
+                details.push("expected output:\n  ${want}\ngot:\n  ${got}")
+                return VerifyResult {
+                    passed: false,
+                    stage: "run",
+                    summary: "output did not match expected stdout",
+                    details,
+                    lint_notes: Vec.new<str>(),
+                    passed_tests: 0,
+                    elapsed_ms: total_ms,
+                }
+            }
+        }
+    } else {
+        let tst = run_blood_test(target, ex.seeds, opts.no_cache)
+        total_ms = total_ms + tst.elapsed_ms
+        if !tst.ok {
+            let details = Vec.new<str>()
+            for ch in tst.choices {
+                if !ch.refusal.is_empty() {
+                    details.push("test `${ch.name}` refused: ${ch.refusal}")
+                } else if ch.stop != "Complete" {
+                    let msg = if !ch.detail.is_empty() { ch.detail.clone() } else { ch.stop.clone() }
+                    details.push("FAIL ${ch.name}: ${msg}")
+                    if !ch.stdout.trim().is_empty() {
+                        details.push("  stdout: ${ch.stdout.trim()}")
+                    }
+                    if !ch.stderr.trim().is_empty() {
+                        details.push("  stderr: ${ch.stderr.trim()}")
+                    }
+                }
+            }
+            if details.is_empty() {
+                details.push(rewrite_paths(tst.raw, learner_path))
+            }
+            return VerifyResult {
+                passed: false,
+                stage: "test",
+                summary: if tst.timed_out { "tests timed out" } else { "${tst.failed} test(s) failed (${tst.passed} passed)" },
+                details,
+                lint_notes: Vec.new<str>(),
+                passed_tests: tst.passed,
+                elapsed_ms: total_ms,
+            }
+        }
+        let missing = find_missing_tests(ex.tests, tst.choices)
+        if !missing.is_empty() {
+            let details = Vec.new<str>()
+            for name in missing {
+                details.push("expected test `${name}` was not found or did not pass (do not delete exercise tests)")
+            }
+            return VerifyResult {
+                passed: false,
+                stage: "test",
+                summary: "missing required test(s)",
+                details,
+                lint_notes: Vec.new<str>(),
+                passed_tests: tst.passed,
+                elapsed_ms: total_ms,
+            }
+        }
+        if ex.tests.is_empty() && tst.passed == 0 {
+            let details = Vec.new<str>()
+            details.push("no tests ran — add at least one `test \"...\" { ... }` block")
+            return VerifyResult {
+                passed: false,
+                stage: "test",
+                summary: "no tests found",
+                details,
+                lint_notes: Vec.new<str>(),
+                passed_tests: 0,
+                elapsed_ms: total_ms,
+            }
+        }
+        passed_tests = tst.passed
+
+        // Mutation check for `write_tests` exercises: swap in the buggy mutant and ensure learner tests catch it!
+        if ex.mode == "write_tests" {
+            if ex.mutant is .Some(mut_spec) {
+                if !source_text.contains(mut_spec.target) {
+                    let details = Vec.new<str>()
+                    details.push("keep the provided implementation intact; only add/edit the test block(s)")
+                    return VerifyResult {
+                        passed: false,
+                        stage: "mutant",
+                        summary: "target function was modified instead of writing tests",
+                        details,
+                        lint_notes: Vec.new<str>(),
+                        passed_tests,
+                        elapsed_ms: total_ms,
+                    }
+                }
+                let mutated = source_text.replace(mut_spec.target, mut_spec.replacement)
+                let staged_ok = try {
+                    stage_source(root, mutated)?
+                    true
+                } catch {
+                    std.sys.IoError { .. } => false,
+                }
+                if !staged_ok {
+                    let details = Vec.new<str>()
+                    details.push("failed to stage mutant verification")
+                    return VerifyResult {
+                        passed: false, stage: "mutant", summary: "mutant staging failed",
+                        details, lint_notes: Vec.new<str>(), passed_tests, elapsed_ms: total_ms,
+                    }
+                }
+                let m_chk = run_blood_check(blood_bin, sb, db)
+                total_ms = total_ms + m_chk.elapsed_ms
+                if !m_chk.ok {
+                    try { stage_source(root, source_text)? } catch {
+                        std.sys.IoError { path, .. } => std.sys.Stdio.eprintln("warning: failed to restore sandbox ${path}"),
+                    }
+                    let details = Vec.new<str>()
+                    details.push("mutant verification failed to compile (not a valid test-failure signal)")
+                    return VerifyResult {
+                        passed: false,
+                        stage: "mutant",
+                        summary: "mutant check failed to compile",
+                        details,
+                        lint_notes: Vec.new<str>(),
+                        passed_tests,
+                        elapsed_ms: total_ms,
+                    }
+                }
+                let m_tst = run_blood_test(target, ex.seeds, true)
+                total_ms = total_ms + m_tst.elapsed_ms
+                // Restore learner's clean source in the sandbox after mutant check.
+                try { stage_source(root, source_text)? } catch {
+                    std.sys.IoError { path, .. } => std.sys.Stdio.eprintln("warning: failed to restore sandbox ${path}"),
+                }
+                if m_tst.timed_out || m_tst.refused > 0 {
+                    let details = Vec.new<str>()
+                    details.push("mutant test run timed out or was refused — cannot verify bug detection")
+                    return VerifyResult {
+                        passed: false,
+                        stage: "mutant",
+                        summary: "mutant test infrastructure failure",
+                        details,
+                        lint_notes: Vec.new<str>(),
+                        passed_tests,
+                        elapsed_ms: total_ms,
+                    }
+                }
+                if m_tst.ok || m_tst.failed == 0 {
+                    let details = Vec.new<str>()
+                    details.push("your tests passed even with a bug injected: ${mut_spec.description}")
+                    details.push("add a test case that fails when that bug is present!")
+                    return VerifyResult {
+                        passed: false,
+                        stage: "mutant",
+                        summary: "tests did not catch the injected bug",
+                        details,
+                        lint_notes: Vec.new<str>(),
+                        passed_tests,
+                        elapsed_ms: total_ms,
+                    }
+                }
+            }
+        }
+    }
+
+    // Step 3: Lint check (mandatory for mode == "lint" or when opts.require_lint == true).
+    let must_lint = ex.mode == "lint" || opts.require_lint
+    let lint_notes = Vec.new<str>()
+    if must_lint {
+        let lnt = run_blood_lint(blood_bin, sb, db)
+        total_ms = total_ms + lnt.elapsed_ms
+        let formatted = format_lint_findings(lnt, learner_path)
+        if !lnt.ok {
+            return VerifyResult {
+                passed: false,
+                stage: "lint",
+                summary: "blood lint reported ${lnt.warnings} warning(s)",
+                details: formatted,
+                lint_notes: Vec.new<str>(),
+                passed_tests,
+                elapsed_ms: total_ms,
+            }
+        }
+    } else {
+        // Non-blocking lint advice on normal exercises.
+        let lnt = run_blood_lint(blood_bin, sb, db)
+        total_ms = total_ms + lnt.elapsed_ms
+        if !lnt.ok {
+            lint_notes = format_lint_findings(lnt, learner_path)
+        }
+    }
+
+    let summary = if ex.mode == "run" {
+        "program ran and matched expected output (${total_ms}ms)"
+    } else if ex.mode == "lint" {
+        "${passed_tests} test(s) passed · blood lint clean (${total_ms}ms)"
+    } else if ex.mode == "write_tests" {
+        "${passed_tests} test(s) passed · caught injected bug (${total_ms}ms)"
+    } else {
+        "${passed_tests} test(s) passed (${total_ms}ms)"
+    }
+
+    VerifyResult {
+        passed: true,
+        stage: "ok",
+        summary,
+        details: Vec.new<str>(),
+        lint_notes,
+        passed_tests,
+        elapsed_ms: total_ms,
+    }
+}
+
+pub fn verify_exercise_file(
+    blood_bin: str,
+    root: str,
+    ex: Exercise,
+    opts: VerifyOptions,
+) -> VerifyResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } {
+    let full = std.path.join(root, ex.path)
+    match read_text_opt(full) {
+        .Some(text) => verify_source(blood_bin, root, ex, text, ex.path, opts),
+        .None => {
+            let d = Vec.new<str>()
+            d.push("could not read ${ex.path}")
+            VerifyResult {
+                passed: false, stage: "io", summary: "missing or unreadable exercise file",
+                details: d, lint_notes: Vec.new<str>(), passed_tests: 0, elapsed_ms: 0,
+            }
+        },
+    }
+}

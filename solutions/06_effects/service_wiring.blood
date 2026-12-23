@@ -1,0 +1,54 @@
+namespace lesson
+
+pub service Pricing {
+    fn unit_cents(sku: str) -> u64
+}
+
+pub layer BasePricing: Pricing {
+    fn unit_cents(sku: str) -> u64 {
+        if sku == "book" {
+            2000
+        } else if sku == "mug" {
+            1000
+        } else {
+            500
+        }
+    }
+}
+
+pub layer DiscountPricing(pct: u64): Pricing needs { Pricing } {
+    fn unit_cents(sku: str) -> u64 {
+        let base = Pricing.unit_cents(sku)
+        base - (base * pct) / 100
+    }
+}
+
+pub fn line_total(sku: str, qty: u64) -> u64 needs { Pricing } {
+    Pricing.unit_cents(sku) * qty
+}
+
+pub fn cart_total(skus: Vec<str>) -> u64 needs { Pricing } {
+    let total: u64 = 0
+    for sku in skus {
+        total = total + line_total(sku, 1)
+    }
+    total
+}
+
+test "computes cart total across helper chain" {
+    let items = Vec.new<str>()
+    items.push("book")
+    items.push("mug")
+    provide { BasePricing } {
+        assert cart_total(items) == 3000
+    }
+}
+
+test "stacks discount middleware over base pricing" {
+    let items = Vec.new<str>()
+    items.push("book")
+    items.push("mug")
+    provide { BasePricing, DiscountPricing(20) } {
+        assert cart_total(items) == 2400
+    }
+}

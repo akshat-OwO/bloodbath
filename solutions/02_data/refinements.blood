@@ -1,0 +1,25 @@
+namespace lesson
+
+pub type Percent = u64 where self <= 100
+
+pub fn safe_percent(n: u64) -> Option<Percent> {
+    Percent.check(n)
+}
+
+pub fn discounted_price(price_cents: u64, raw_pct: u64) -> Option<u64> {
+    let .Some(pct) = Percent.check(raw_pct) else { return .None }
+    .Some(price_cents * (100 - pct) / 100)
+}
+
+test "validates percentages safely with check" {
+    assert safe_percent(0).is_some()
+    assert safe_percent(25).is_some()
+    assert safe_percent(100).is_some()
+    assert safe_percent(101).is_none()
+}
+
+test "applies refined discount without trapping" {
+    assert discounted_price(2000, 25) == .Some(1500)
+    assert discounted_price(2000, 100) == .Some(0)
+    assert discounted_price(2000, 150) == .None
+}

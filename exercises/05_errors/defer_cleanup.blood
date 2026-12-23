@@ -1,0 +1,72 @@
+namespace lesson
+
+// Exercise: Guaranteed linear cleanup with `defer`
+//
+// `Session` is a `linear struct` — it MUST be closed on every path, including
+// early `?` failures! Putting `Session.close(move sess)` at the end of a
+// function fails check with `linear_not_consumed` whenever `?` can exit early.
+//
+// Fix `run_query` by registering `defer Session.close(move sess)` immediately
+// after opening the session.
+
+@derive(Copy)
+pub enum QueryError {
+    EmptySql,
+    ForbiddenDrop,
+}
+
+pub linear struct Session {
+    id: u64,
+}
+
+pub fn Session.open(id: u64) -> Session {
+    Session { id }
+}
+
+pub fn Session.close(move s: Session) {
+    let Session { id: _ } = move s
+}
+
+pub fn validate_sql(sql: str) -> u64 fails { QueryError } {
+    if sql.is_empty() {
+        fail .EmptySql
+    }
+    if sql.starts_with("DROP") {
+        fail .ForbiddenDrop
+    }
+    sql.len()
+}
+
+pub fn run_query(id: u64, sql: str) -> u64 fails { QueryError } {
+    let sess = Session.open(id)
+    // BUG: if `validate_sql(sql)?` fails, `sess` is never consumed (`linear_not_consumed`).
+    // Register `defer Session.close(move sess)` right after opening `sess` instead.
+    let cost = validate_sql(sql)?
+    let out = sess.id + cost
+    Session.close(move sess)
+    out
+}
+
+test "runs valid query and closes linear session via defer" {
+    assert run_query(10, "SELECT 1")? == 18
+}
+
+test "closes linear session even on early failure" {
+    let kind = try {
+        let _ = run_query(7, "DROP TABLE users")?
+        "ok"
+    } catch {
+        QueryError.ForbiddenDrop => "forbidden",
+        QueryError.EmptySql => "empty",
+    }
+    assert kind == "forbidden"
+
+    let empty_kind = try {
+        let _ = run_query(7, "")?
+        "ok"
+    } catch {
+        QueryError.EmptySql => "empty",
+        QueryError.ForbiddenDrop => "forbidden",
+    }
+    assert empty_kind == "empty"
+}

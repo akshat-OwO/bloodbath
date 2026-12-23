@@ -1,0 +1,54 @@
+namespace lesson
+
+// Exercise: Bytes buffer assembly, [u8] auto-borrowing, and zero-copy into_str
+//
+// `std.bytes.Bytes` is Blood's growable byte buffer:
+// - `std.bytes.Bytes.with_capacity(n)` pre-allocates storage with `len() == 0`.
+// - `b.push_str(s)` and `b.push_u64(n)` append UTF-8 text and decimal digits.
+// - `b.to_str()?` validates UTF-8 and copies an owned `str` while keeping `b`.
+// - `std.bytes.Bytes.into_str(move b)?` validates UTF-8 and transfers `b`'s
+//   storage into a `str` with zero copy.
+// - `Bytes`, `str`, `Vec<u8>`, and `[u8; N]` all auto-borrow to `[u8]` params.
+//
+// See `blood guide bytes`.
+
+// TODO: Pre-allocate a `std.bytes.Bytes` buffer, push `name`, `": "`, `count`,
+// `" "`, and `unit`, then convert with zero-copy `std.bytes.Bytes.into_str(move b)?`.
+pub fn format_metric(name: str, count: u64, unit: str) -> str fails { std.Malformed } {
+    ""
+}
+
+// TODO: Count occurrences of `needle` in `data` using `std.bytes.count_byte`.
+pub fn count_byte_in_buf(data: [u8], needle: u8) -> u64 {
+    0
+}
+
+// TODO: Build a `Bytes` buffer with `prefix`, `"="`, and `value`.
+// 1. Take a snapshot `first` via `b.to_str()?` (keeping `b` alive).
+// 2. Append `" [done]"` to `b`.
+// 3. Transfer ownership into `final_text` via `std.bytes.Bytes.into_str(move b)?`.
+// Return `(first, final_text)`.
+pub fn preview_and_consume(prefix: str, value: u64) -> (str, str) fails { std.Malformed } {
+    ("", "")
+}
+
+test "formats metric line into owned str" {
+    let line = format_metric("requests", 42, "req/s")?
+    assert line == "requests: 42 req/s"
+    let zero = format_metric("errors", 0, "total")?
+    assert zero == "errors: 0 total"
+}
+
+test "auto-borrows Bytes and str as byte slices" {
+    let buf = std.bytes.Bytes.with_capacity(16)
+    buf.push_str("a,b,c,d")
+    assert count_byte_in_buf(buf, 44u8) == 3
+    assert count_byte_in_buf("one:two:three", 58u8) == 2
+    assert count_byte_in_buf(b"x-y-z", 45u8) == 2
+}
+
+test "snapshots with to_str then consumes with into_str" {
+    let pair = preview_and_consume("jobs", 7)?
+    assert pair.0 == "jobs=7"
+    assert pair.1 == "jobs=7 [done]"
+}

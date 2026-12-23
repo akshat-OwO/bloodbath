@@ -1,0 +1,101 @@
+namespace lesson
+
+pub const FRAME_MAGIC: u16 = 0xB10Du16
+
+@derive(std.Eq)
+pub struct Frame {
+    kind: u8,
+    payload: Vec<u8>,
+}
+
+pub fn encode_frame(kind: u8, payload: [u8]) -> Vec<u8> {
+    let w = std.bytes.Writer.with_capacity(7 + payload.len)
+    w.push_u16_be(FRAME_MAGIC)
+    w.push_u8(kind)
+    w.push_u32_be(payload.len.to_u32())
+    w.push_bytes(payload)
+    std.bytes.Writer.into_vec(move w)
+}
+
+pub fn decode_frame(mut r: std.bytes.Reader) -> Frame fails { std.Malformed } {
+    let probe = r
+    let .Some(magic) = probe.u16_be() else {
+        fail std.Malformed { at: r.pos() }
+    }
+    if magic != FRAME_MAGIC {
+        fail std.Malformed { at: r.pos() }
+    }
+    let .Some(kind) = probe.u8() else {
+        fail std.Malformed { at: r.pos() }
+    }
+    let .Some(size) = probe.u32_be() else {
+        fail std.Malformed { at: r.pos() }
+    }
+    let .Some(body) = probe.take(size.to_u64()) else {
+        fail std.Malformed { at: r.pos() }
+    }
+    let payload = body.to_vec()
+    let _ = r.seek(probe.pos())
+    Frame { kind, payload }
+}
+
+test "encodes and decodes multiple back-to-back frames" {
+    let wire = std.bytes.Writer.new()
+    let f1 = encode_frame(1u8, b"ping")
+    let f2 = encode_frame(2u8, b"pong!")
+    wire.push_bytes(f1)
+    wire.push_bytes(f2)
+    let buf = std.bytes.Writer.into_vec(move wire)
+
+    let r = std.bytes.Reader.new(buf)
+    let d1 = decode_frame(mut r)?
+    let d2 = decode_frame(mut r)?
+    assert d1 == Frame { kind: 1u8, payload: b"ping".to_vec() }
+    assert d2 == Frame { kind: 2u8, payload: b"pong!".to_vec() }
+    assert r.remaining() == 0
+}
+
+test "rejects bad magic and restores reader bookmark" {
+    let w = std.bytes.Writer.new()
+    w.push_u16_be(0xDEADu16)
+    w.push_u8(1u8)
+    w.push_u32_be(2u32)
+    w.push_bytes(b"hi")
+    let buf = std.bytes.Writer.into_vec(move w)
+
+    let r = std.bytes.Reader.new(buf)
+    let err_at: Option<u64> = try {
+        let _ = decode_frame(mut r)?
+        .None
+    } catch {
+        std.Malformed { at } => .Some(at),
+    }
+    assert err_at == .Some(0)
+    assert r.pos() == 0
+}
+
+test "rejects truncated payload and restores reader bookmark" {
+    let w = std.bytes.Writer.new()
+    let first = encode_frame(7u8, b"ok")
+    w.push_bytes(first)
+    w.push_u16_be(FRAME_MAGIC)
+    w.push_u8(9u8)
+    w.push_u32_be(10u32)
+    w.push_bytes(b"abc")
+    let buf = std.bytes.Writer.into_vec(move w)
+
+    let r = std.bytes.Reader.new(buf)
+    let d1 = decode_frame(mut r)?
+    assert d1.kind == 7u8
+    let second_start = r.pos()
+    assert second_start == 9
+
+    let err_at: Option<u64> = try {
+        let _ = decode_frame(mut r)?
+        .None
+    } catch {
+        std.Malformed { at } => .Some(at),
+    }
+    assert err_at == .Some(second_start)
+    assert r.pos() == second_start
+}

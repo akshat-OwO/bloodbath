@@ -1,0 +1,29 @@
+namespace lesson
+
+pub struct Scoreboard {
+    name: str,
+    points: u64,
+}
+
+pub fn next_score(board: Scoreboard, bonus: u64) -> u64 {
+    board.points + bonus
+}
+
+pub fn record_name(board: Scoreboard, mut names: Vec<str>) {
+    names.push(board.name.clone())
+}
+
+test "computes next score without mutating read borrow" {
+    let board = Scoreboard { name: "alpha", points: 40 }
+    assert next_score(board, 15) == 55
+    assert board.points == 40
+}
+
+test "records scoreboard name without moving read borrow" {
+    let board = Scoreboard { name: "crimson", points: 10 }
+    let names = Vec.new<str>()
+    record_name(board, mut names)
+    assert names.len() == 1
+    assert names[0] == "crimson"
+    assert board.name == "crimson"
+}

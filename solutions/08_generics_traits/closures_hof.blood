@@ -1,0 +1,56 @@
+namespace lesson
+
+pub fn apply_twice(x: u64, f: u64 -> u64) -> u64 {
+    f(f(x))
+}
+
+pub fn fold_u64(xs: [u64], init: u64, combine: (u64, u64) -> u64) -> u64 {
+    let acc = init
+    for x in xs {
+        acc = combine(acc, x)
+    }
+    acc
+}
+
+pub fn count_matching<T>(xs: [T], pred: T -> bool) -> u64 {
+    let hits: u64 = 0
+    for x in xs {
+        if pred(x) {
+            hits = hits + 1
+        }
+    }
+    hits
+}
+
+pub fn quadruple_plus_one(n: u64) -> u64 {
+    apply_twice(n) { v => v * 2 } + 1
+}
+
+pub fn sum_evens(xs: [u64]) -> u64 {
+    fold_u64(xs, 0) { acc, x => if x % 2 == 0 { acc + x } else { acc } }
+}
+
+test "applies inline closure twice" {
+    assert quadruple_plus_one(3) == 13
+    assert apply_twice(5) { n => n + 10 } == 25
+}
+
+test "folds a slice with a two-argument closure" {
+    let nums = Vec.new<u64>()
+    nums.push(1)
+    nums.push(2)
+    nums.push(3)
+    nums.push(4)
+    nums.push(6)
+    assert sum_evens(nums) == 12
+    assert fold_u64(nums, 1) { acc, x => acc * x } == 144
+}
+
+test "counts elements matching an inline predicate" {
+    let words = Vec.new<str>()
+    words.push("ant")
+    words.push("blood")
+    words.push("ox")
+    words.push("viper")
+    assert count_matching(words) { w => w.len() >= 4 } == 2
+}

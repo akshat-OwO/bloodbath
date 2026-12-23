@@ -1,0 +1,1172 @@
+{
+  "format_version": 1,
+  "blood_version": "0.0.19",
+  "exercises": [
+    {
+      "id": "intro1",
+      "chapter": "00_intro",
+      "chapter_title": "Getting Started",
+      "title": "Welcome to bloodbath",
+      "path": "exercises/00_intro/intro1.blood",
+      "solution": "solutions/00_intro/intro1.blood",
+      "mode": "test",
+      "goal": "Explore a passing Blood exercise with `namespace lesson`, `test`, and `assert`, then advance with `n`.",
+      "guide": "overview",
+      "tests": [
+        "welcomes you to bloodbath"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "This exercise already compiles and passes \u2014 press `n` in bloodbath to move on to `intro2`.",
+        "Every Blood lesson file starts with `namespace lesson` and uses `test \"...\"` blocks with `assert`."
+      ],
+      "takeaway": "Blood files declare a `namespace`, omit semicolons, and put executable `test \"...\"` blocks right beside code.",
+      "expected_fail_stage": "none",
+      "expected_fail_contains": "",
+      "mutant": null
+    },
+    {
+      "id": "intro2",
+      "chapter": "00_intro",
+      "chapter_title": "Getting Started",
+      "title": "Comments & dot paths",
+      "path": "exercises/00_intro/intro2.blood",
+      "solution": "solutions/00_intro/intro2.blood",
+      "mode": "test",
+      "goal": "Replace invalid C-style block comments and `::` paths with Blood's `//` comments and `.` paths.",
+      "guide": "traps",
+      "tests": [
+        "greets the learner by name"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Blood has no `/* ... */` comments \u2014 change the comment above `greet` to `//`.",
+        "Blood always uses `.` for module/item paths, never `::`: write `std.text.join(parts, \", \")`."
+      ],
+      "takeaway": "Blood uses `//`/`///` comments exclusively and `.` paths everywhere instead of `::`.",
+      "expected_fail_stage": "check",
+      "expected_fail_contains": "syntax_error",
+      "mutant": null
+    },
+    {
+      "id": "variables",
+      "chapter": "01_basics",
+      "chapter_title": "Basics & Control Flow",
+      "title": "Mutable let & type cues",
+      "path": "exercises/01_basics/variables.blood",
+      "solution": "solutions/01_basics/variables.blood",
+      "mode": "test",
+      "goal": "Fix mutable-by-default `let`, resolve `untyped_literal`, and interpolate values into strings.",
+      "guide": "language",
+      "tests": [
+        "updates counter and formats summary"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "In Blood, plain `let` is already mutable \u2014 remove `mut` from `let mut count = 0`.",
+        "An unconstrained integer literal like `let revision = 1` needs a type cue: `let revision: u64 = 1` or `1u64`.",
+        "Use string interpolation `\"$label v${revision}: ${count}\"` to format the return string."
+      ],
+      "takeaway": "Plain `let` is mutable by default, unconstrained integer literals need one type cue, and `\"$x ${expr}\"` formats strings directly.",
+      "expected_fail_stage": "check",
+      "expected_fail_contains": "old_syntax",
+      "mutant": null
+    },
+    {
+      "id": "arithmetic",
+      "chapter": "01_basics",
+      "chapter_title": "Basics & Control Flow",
+      "title": "Checked math, @overflow & casts",
+      "path": "exercises/01_basics/arithmetic.blood",
+      "solution": "solutions/01_basics/arithmetic.blood",
+      "mode": "test",
+      "goal": "Opt in to wrapping arithmetic with `@overflow(wrap)` and convert integers explicitly with `.to_i64()` / `.to_u64()`.",
+      "guide": "traps",
+      "tests": [
+        "wraps u8 addition without trapping",
+        "computes signed delta and widens with explicit conversions"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Integer `+`, `-`, `*` trap on `integer_overflow` by default. Put `@overflow(wrap)` right above `pub fn wrap_add_u8`.",
+        "Blood has no `as` cast. Convert explicitly with `after.to_i64() - before.to_i64()` and `b.to_u64() + offset`."
+      ],
+      "takeaway": "Integer arithmetic is checked by default; mark intentional wraparound with `@overflow(wrap)` and convert via `.to_*()` methods.",
+      "expected_fail_stage": "test",
+      "expected_fail_contains": "integer_overflow",
+      "mutant": null
+    },
+    {
+      "id": "functions_if",
+      "chapter": "01_basics",
+      "chapter_title": "Basics & Control Flow",
+      "title": "Functions, if expressions & contracts",
+      "path": "exercises/01_basics/functions_if.blood",
+      "solution": "solutions/01_basics/functions_if.blood",
+      "mode": "test",
+      "goal": "Use implicit tail returns, `if`/`else` expressions, and honor `requires`/`ensures` contracts.",
+      "guide": "language",
+      "tests": [
+        "classifies temperatures with if expression",
+        "clamps score within contract bounds"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "`if` / `else if` / `else` evaluates to a value and can be the final tail expression of `classify_temp`.",
+        "In `clamp_score`, returning `score` directly traps with `ensures_violation` when `score > max_score` \u2014 return `if score > max_score { max_score } else { score }`."
+      ],
+      "takeaway": "Functions return their final expression implicitly, `if`/`else` is an expression, and `requires`/`ensures` enforce executable contracts.",
+      "expected_fail_stage": "test",
+      "expected_fail_contains": "ensures_violation",
+      "mutant": null
+    },
+    {
+      "id": "loops",
+      "chapter": "01_basics",
+      "chapter_title": "Basics & Control Flow",
+      "title": "Ranges & stateful loops",
+      "path": "exercises/01_basics/loops.blood",
+      "solution": "solutions/01_basics/loops.blood",
+      "mode": "test",
+      "goal": "Distinguish `0..n` from `1..=n` and drive iteration with stateful `loop (...)` + `continue(...)` + `break value`.",
+      "guide": "language",
+      "tests": [
+        "distinguishes exclusive and inclusive ranges",
+        "computes fibonacci with stateful loop"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "In `sum_inclusive`, change `1..n` (exclusive) to `1..=n` (inclusive).",
+        "In `fib`, replace `break 0` with `continue(i + 1, b, a + b)` \u2014 stateful `continue(...)` must pass every loop variable."
+      ],
+      "takeaway": "Use `a..b` or `a..=b` for ranges, and stateful `loop (state = init)` with `continue(...)` and `break val` for value-producing iteration.",
+      "expected_fail_stage": "test",
+      "expected_fail_contains": "assertion_failed",
+      "mutant": null
+    },
+    {
+      "id": "structs",
+      "chapter": "02_data",
+      "chapter_title": "Structs, Enums & Types",
+      "title": "Structs, defaults & methods",
+      "path": "exercises/02_data/structs.blood",
+      "solution": "solutions/02_data/structs.blood",
+      "mode": "test",
+      "goal": "Use default field values, field shorthand, struct update syntax `..base`, and associated `T.method` functions.",
+      "guide": "language",
+      "tests": [
+        "builds items with defaults and shorthand",
+        "updates quantity with struct update syntax"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Change `qty: u64 = 0` on `struct Item` to `qty: u64 = 1`.",
+        "In `with_qty`, return `Item { qty, ..base }` to reuse `sku` and `unit_cents` from `base`.",
+        "In `Item.total`, return `item.unit_cents * item.qty`."
+      ],
+      "takeaway": "Struct fields can carry defaults, `Type { field, ..base }` updates cleanly, and `fn Type.method(x: Type)` defines associated methods.",
+      "expected_fail_stage": "test",
+      "expected_fail_contains": "assertion_failed",
+      "mutant": null
+    },
+    {
+      "id": "enums_match",
+      "chapter": "02_data",
+      "chapter_title": "Structs, Enums & Types",
+      "title": "Enums, exhaustive match & is",
+      "path": "exercises/02_data/enums_match.blood",
+      "solution": "solutions/02_data/enums_match.blood",
+      "mode": "test",
+      "goal": "Match every unit, positional, and named enum variant with leading-dot syntax and test variants using `is`.",
+      "guide": "language",
+      "tests": [
+        "describes every ticket status variant",
+        "detects active statuses with is pattern"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Add the missing arm `.Closed { reason, code } => \"closed(${code}): ${reason}\",` to `describe_ticket`.",
+        "In `is_active`, combine patterns with `|`: `status is .Open | .Snoozed(_)`."
+      ],
+      "takeaway": "Enum variants use leading-dot `.Variant` when typed, `match` is exhaustive, and `x is .A | .B` handles concise pattern checks.",
+      "expected_fail_stage": "check",
+      "expected_fail_contains": "non_exhaustive_match",
+      "mutant": null
+    },
+    {
+      "id": "options",
+      "chapter": "02_data",
+      "chapter_title": "Structs, Enums & Types",
+      "title": "Option, ??, let-else & map",
+      "path": "exercises/02_data/options.blood",
+      "solution": "solutions/02_data/options.blood",
+      "mode": "test",
+      "goal": "Handle `Option<T>` ergonomically with `??`, `let .Some(v) = x else { ... }`, and `.map { move v => ... }`.",
+      "guide": "std",
+      "tests": [
+        "falls back cleanly with double question mark",
+        "extracts optional pair with let else",
+        "transforms optional value with map"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "`port_or_default` is a one-liner: `port ?? 8080`.",
+        "In `sum_pair`, unpack both inputs with `let .Some(x) = a else { return 0 }` and `let .Some(y) = b else { return 0 }`.",
+        "`Option.map` passes the inner value by `move`, so write `n.map { move v => v * 2 }`."
+      ],
+      "takeaway": "Use `.Some(v)`/`.None`, `??` for defaults, `let .Some(v) = x else { return ... }` for early exit, and `.map { move v => ... }` for transforms.",
+      "expected_fail_stage": "test",
+      "expected_fail_contains": "assertion_failed",
+      "mutant": null
+    },
+    {
+      "id": "refinements",
+      "chapter": "02_data",
+      "chapter_title": "Structs, Enums & Types",
+      "title": "Refinement types & .check()",
+      "path": "exercises/02_data/refinements.blood",
+      "solution": "solutions/02_data/refinements.blood",
+      "mode": "test",
+      "goal": "Validate runtime inputs into a refinement type (`where self <= 100`) safely with `Percent.check(n)`.",
+      "guide": "language",
+      "tests": [
+        "validates percentages safely with check",
+        "applies refined discount without trapping"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "`Percent.check(n)` returns `Option<Percent>` \u2014 `.Some(pct)` if `n <= 100`, otherwise `.None`.",
+        "In `discounted_price`, unpack with `let .Some(pct) = Percent.check(raw_pct) else { return .None }` and return `.Some(price_cents * (100 - pct) / 100)`."
+      ],
+      "takeaway": "Refinement types encode value invariants directly in the type system, and `T.check(x)` validates untrusted values without trapping.",
+      "expected_fail_stage": "test",
+      "expected_fail_contains": "assertion_failed",
+      "mutant": null
+    },
+    {
+      "id": "vecs",
+      "chapter": "03_collections",
+      "chapter_title": "Collections & Strings",
+      "title": "Vec operations & loop modes",
+      "path": "exercises/03_collections/vecs.blood",
+      "solution": "solutions/03_collections/vecs.blood",
+      "mode": "test",
+      "goal": "Use `Vec<T>` `.len()`, `push`, `pop`, `get_view`, and all three `for` modes (`in`, `in mut`, `in move`).",
+      "guide": "std",
+      "tests": [
+        "pushes pops and inspects with get_view",
+        "scales elements in place and consumes vec"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "In `push_and_peek_last`, push `extra`, then check `if nums.get_view(nums.len() - 1) is .Some(v) { v.to_owned() } else { 0 }`.",
+        "Use `for x in mut nums { x = x * factor }` to scale in place, `for x in move nums` to consume, and `nums.pop() ?? 0` to pop safely."
+      ],
+      "takeaway": "`Vec` separates borrowing (`for x in xs`, `get_view`), in-place mutation (`for x in mut xs`), and consumption (`for x in move xs`).",
+      "expected_fail_stage": "test",
+      "expected_fail_contains": "assertion_failed",
+      "mutant": null
+    },
+    {
+      "id": "comprehensions",
+      "chapter": "03_collections",
+      "chapter_title": "Collections & Strings",
+      "title": "Comprehensions & inline closures",
+      "path": "exercises/03_collections/comprehensions.blood",
+      "solution": "solutions/03_collections/comprehensions.blood",
+      "mode": "test",
+      "goal": "Build lists with `[expr for x in xs if cond]` and filter/sort using inline closures (`filter`, `sort_by`).",
+      "guide": "language",
+      "tests": [
+        "transforms and filters with list comprehension",
+        "filters and sorts records with inline closures"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Write `[e.name.clone() for e in entries if e.score >= min_score]` for `passing_names`.",
+        "Multi-parameter brace closures omit parentheses when the return type is inferred: `kept.sort_by { a, b => b.score.cmp(a.score).then_with { => a.name.cmp(b.name) } }`."
+      ],
+      "takeaway": "List comprehensions make filter-map concise while keeping `.clone()` visible, and inline closures use `{ a, b => ... }` directly at call sites.",
+      "expected_fail_stage": "test",
+      "expected_fail_contains": "assertion_failed",
+      "mutant": null
+    },
+    {
+      "id": "maps",
+      "chapter": "03_collections",
+      "chapter_title": "Collections & Strings",
+      "title": "Map frequency counts & shift_remove",
+      "path": "exercises/03_collections/maps.blood",
+      "solution": "solutions/03_collections/maps.blood",
+      "mode": "test",
+      "goal": "Build a frequency `Map<str, u64>` using `insert`, `get_view`, and order-preserving `shift_remove`.",
+      "guide": "std",
+      "tests": [
+        "counts word frequencies in a map",
+        "removes entry while preserving insertion order"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Inside `for w in words`, read `let cur: u64 = if counts.get_view(w) is .Some(n) { n.to_owned() } else { 0 }` and `counts.insert(w.clone(), cur + 1)`.",
+        "In `drop_preserving_order`, call `counts.shift_remove(key)` so remaining keys stay in insertion order."
+      ],
+      "takeaway": "`Map.insert` takes owned keys/values, `get_view` borrows without cloning, and `shift_remove` preserves insertion order.",
+      "expected_fail_stage": "test",
+      "expected_fail_contains": "assertion_failed",
+      "mutant": null
+    },
+    {
+      "id": "strings",
+      "chapter": "03_collections",
+      "chapter_title": "Collections & Strings",
+      "title": "UTF-8 strings & safe slicing",
+      "path": "exercises/03_collections/strings.blood",
+      "solution": "solutions/03_collections/strings.blood",
+      "mode": "test",
+      "goal": "Normalize text with `.split()`/`.trim()`, count scalar values with `.chars()`, and slice safely with `.floor_char_boundary()`.",
+      "guide": "std",
+      "tests": [
+        "normalizes comma separated tags",
+        "counts unicode scalar values and slices safely"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "In `clean_tags`, iterate `for part in raw.split(\",\")`, call `let t = part.trim()`, and push `\"#${t}\"` when `!t.is_empty()`.",
+        "In `safe_prefix`, clamp `max_bytes` to `s.len()`, compute `let cut = s.floor_char_boundary(limit)`, slice `let prefix: view str = s[0..cut]`, and return `prefix.to_owned()`."
+      ],
+      "takeaway": "Keep `: view str` on slices and use `.floor_char_boundary()` before slicing so UTF-8 boundaries never trap.",
+      "expected_fail_stage": "test",
+      "expected_fail_contains": "assertion_failed",
+      "mutant": null
+    },
+    {
+      "id": "quiz1",
+      "chapter": "quizzes",
+      "chapter_title": "Quizzes",
+      "title": "Quiz 1: Order-Receipt Calculator",
+      "path": "exercises/quizzes/quiz1.blood",
+      "solution": "solutions/quizzes/quiz1.blood",
+      "mode": "test",
+      "goal": "Combine refinements, enums, structs, Vec, comprehensions, Map, and stateful loops to price an order receipt.",
+      "guide": "language",
+      "tests": [
+        "calculates line subtotals across pricing tiers",
+        "builds receipt totals and category breakdown"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "In `OrderLine.subtotal`, compute `let base = line.unit_cents * line.qty` and `match line.pricing` over `.Standard`, `.Clearance(pct)`, and `.Bundle { min_qty, off_cents }`.",
+        "In `discounted_names`, use `[l.name.clone() for l in lines if !(l.pricing is .Standard)]`.",
+        "In `receipt_total`, validate with `let .Some(pct) = Discount.check(coupon_pct) else { return .None }` and sum with `loop (i: u64 = 0, acc: u64 = 0)`."
+      ],
+      "takeaway": "Blood's refinements, exhaustive enums, struct defaults, comprehensions, views, and stateful loops compose cleanly into safe domain logic.",
+      "expected_fail_stage": "test",
+      "expected_fail_contains": "assertion_failed",
+      "mutant": null
+    },
+    {
+      "id": "read_borrow",
+      "chapter": "04_ownership",
+      "chapter_title": "Ownership, Views & Linearity",
+      "title": "Read-borrows by default",
+      "path": "exercises/04_ownership/read_borrow.blood",
+      "solution": "solutions/04_ownership/read_borrow.blood",
+      "mode": "test",
+      "goal": "Read fields from default read-borrow parameters without mutating them or moving out of them.",
+      "guide": "ownership",
+      "tests": [
+        "computes next score without mutating read borrow",
+        "records scoreboard name without moving read borrow"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Plain parameters (`board: Scoreboard`) are read-only borrows in Blood: `next_score` can return `board.points + bonus` directly instead of mutating `board.points`.",
+        "`Vec.push` takes its element by `move`, and you cannot move a field out of a read borrow (`moved_read_param`). Push `board.name.clone()` instead."
+      ],
+      "takeaway": "Function parameters in Blood default to zero-cost read borrows; compute new values or `.clone()` into owning sinks unless mutation or ownership transfer is intended.",
+      "expected_fail_stage": "check",
+      "expected_fail_contains": "cannot_mutate_immutable_borrow",
+      "mutant": null
+    },
+    {
+      "id": "call_site_mut",
+      "chapter": "04_ownership",
+      "chapter_title": "Ownership, Views & Linearity",
+      "title": "Call-site mut borrows",
+      "path": "exercises/04_ownership/call_site_mut.blood",
+      "solution": "solutions/04_ownership/call_site_mut.blood",
+      "mode": "test",
+      "goal": "Pass an exclusive mutable borrow using `mut` at both the parameter declaration and every free-function call site.",
+      "guide": "ownership",
+      "tests": [
+        "increments counter in place via free function and method",
+        "resets counter back to zero"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Change `reset(c: Counter)` to `reset(mut c: Counter)` so it can write through `c`.",
+        "Every free-function call taking `mut` requires `mut` at the call site too: `add_step(mut c, 3)`, `apply_sequence(mut counter)`, and `reset(mut counter)`. Dot-receiver calls like `c.bump(7)` infer `mut` automatically."
+      ],
+      "takeaway": "Call-site `mut` makes in-place mutation visible at a glance without hunting down function signatures, while dot-receiver methods stay ergonomic.",
+      "expected_fail_stage": "check",
+      "expected_fail_contains": "convention_mismatch",
+      "mutant": null
+    },
+    {
+      "id": "move_transfer",
+      "chapter": "04_ownership",
+      "chapter_title": "Ownership, Views & Linearity",
+      "title": "Ownership transfer with move",
+      "path": "exercises/04_ownership/move_transfer.blood",
+      "solution": "solutions/04_ownership/move_transfer.blood",
+      "mode": "test",
+      "goal": "Fix a `use_after_move` bug by reading before moving and drain a `mut` borrow cleanly with `std.mem.take`.",
+      "guide": "ownership",
+      "tests": [
+        "dispatches parcel and returns receipt summary",
+        "drains inbox via std mem take"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "In `dispatch_and_report`, build `let receipt = \"${p.label}:${p.weight}\"` BEFORE calling `ship(mut manifest, move p)` so `p` is not used after being moved.",
+        "A `mut` borrow cannot be left moved-out at return (`mut_place_empty`). In `drain_inbox`, call `std.mem.take(mut inbox)` to take ownership while leaving an empty `Vec` in place."
+      ],
+      "takeaway": "`move` makes ownership transfer explicit at both parameter and call site, and `std.mem.take` moves out of a `mut` place safely without leaving it empty.",
+      "expected_fail_stage": "check",
+      "expected_fail_contains": "use_after_move",
+      "mutant": null
+    },
+    {
+      "id": "views",
+      "chapter": "04_ownership",
+      "chapter_title": "Ownership, Views & Linearity",
+      "title": "Lexical views without lifetimes",
+      "path": "exercises/04_ownership/views.blood",
+      "solution": "solutions/04_ownership/views.blood",
+      "mode": "test",
+      "goal": "Declare a `from { a, b }` origin ceiling on a returned `view str` and end a lexical view before mutating its lender.",
+      "guide": "ownership",
+      "tests": [
+        "returns longer string as a lexical view",
+        "ends lexical view before mutating lender"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "`longer` can return a view into either `a` or `b`, so its return signature needs `-> view str from { a, b }`.",
+        "In `append_after_peek`, compute `let first_len = first.len()` BEFORE calling `tags.push(extra.clone())` so `first`'s last use finishes before `tags` is mutated."
+      ],
+      "takeaway": "Blood replaces lifetime annotations with lexical views: loans end automatically at their last use, and returned views name their source parameters in `from { ... }`.",
+      "expected_fail_stage": "check",
+      "expected_fail_contains": "live_view",
+      "mutant": null
+    },
+    {
+      "id": "linear_types",
+      "chapter": "04_ownership",
+      "chapter_title": "Ownership, Views & Linearity",
+      "title": "Linear types and linear Vec",
+      "path": "exercises/04_ownership/linear_types.blood",
+      "solution": "solutions/04_ownership/linear_types.blood",
+      "mode": "test",
+      "goal": "Consume every `linear struct` resource exactly once, including inside `Option<T>` and `Vec.new_linear<T>()`.",
+      "guide": "ownership",
+      "tests": [
+        "redeems or falls back on optional linear ticket",
+        "drains linear vec and sums all tickets"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "In `claim_optional`, calling `t.id` only reads the linear `Ticket`; call `t.redeem() + bonus` to consume it.",
+        "In `redeem_batch`, drain the linear `Vec` with `Vec.drain_with(move batch) { move t => total = total + t.redeem() }` before returning `total`."
+      ],
+      "takeaway": "`linear` structs guarantee compile-time resource consumption on every path\u2014no forgotten closes or leaks\u2014even through `Option` and `Vec.new_linear`.",
+      "expected_fail_stage": "check",
+      "expected_fail_contains": "linear_not_consumed",
+      "mutant": null
+    },
+    {
+      "id": "fails_propagation",
+      "chapter": "05_errors",
+      "chapter_title": "Typed Failures & Structured Cleanup",
+      "title": "Typed fails and ? propagation",
+      "path": "exercises/05_errors/fails_propagation.blood",
+      "solution": "solutions/05_errors/fails_propagation.blood",
+      "mode": "test",
+      "goal": "Declare typed failure rows with `fails { E }` and propagate domain errors cleanly using `?`.",
+      "guide": "effects",
+      "tests": [
+        "parses valid port and builds endpoint",
+        "reports typed port errors on bad input"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "In Blood, `fails { ... }` goes right after the return type: `pub fn build_endpoint(host: str, port_text: str) -> str fails { PortError }`.",
+        "Once `build_endpoint` declares `fails { PortError }`, `parse_port(port_text)?` propagates cleanly and callers (including tests) can use `?` on `build_endpoint`."
+      ],
+      "takeaway": "Typed `fails { E }` rows make every failure mode part of the signature while `?` and shorthand `fail .Variant` keep propagation concise.",
+      "expected_fail_stage": "check",
+      "expected_fail_contains": "unhandled_failure",
+      "mutant": null
+    },
+    {
+      "id": "try_catch",
+      "chapter": "05_errors",
+      "chapter_title": "Typed Failures & Structured Cleanup",
+      "title": "Recovery with try/catch and ??",
+      "path": "exercises/05_errors/try_catch.blood",
+      "solution": "solutions/05_errors/try_catch.blood",
+      "mode": "test",
+      "goal": "Recover from failures using `??` fallbacks, multi-variant `|` catch arms, and `_ => ?` re-throwing.",
+      "guide": "effects",
+      "tests": [
+        "uses double question fallback on failure",
+        "catches missing or expired and rethrows corrupt"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "In `limit_with_fallback`, `fetch_limit(key) ?? fallback` returns `fallback` whenever `fetch_limit` fails.",
+        "In `resolve_limit`, wrap `fetch_limit(key)?` in `try { ... } catch { LookupError.Missing { .. } | LookupError.Expired { .. } => fallback, _ => ?, }`."
+      ],
+      "takeaway": "Use `??` for simple defaults and `try { ... } catch { ... }` with `|` arms and `_ => ?` when you want to recover specific variants while forwarding the rest.",
+      "expected_fail_stage": "test",
+      "expected_fail_contains": "0 != 250",
+      "mutant": null
+    },
+    {
+      "id": "defer_cleanup",
+      "chapter": "05_errors",
+      "chapter_title": "Typed Failures & Structured Cleanup",
+      "title": "Guaranteed linear cleanup with defer",
+      "path": "exercises/05_errors/defer_cleanup.blood",
+      "solution": "solutions/05_errors/defer_cleanup.blood",
+      "mode": "test",
+      "goal": "Use `defer` to release a `linear` handle cleanly across both normal returns and early `?` failures.",
+      "guide": "effects",
+      "tests": [
+        "runs valid query and closes linear session via defer",
+        "closes linear session even on early failure"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Place `defer Session.close(move sess)` immediately after `let sess = Session.open(id)` and remove the manual `Session.close(move sess)` at the bottom.",
+        "Because `defer` runs at scope exit, you can still borrow `sess.id` in the body and return `sess.id + cost` directly."
+      ],
+      "takeaway": "Pairing `linear` handles with `defer` lets the compiler prove resources are closed on every exit path\u2014normal return or early `?` failure alike.",
+      "expected_fail_stage": "check",
+      "expected_fail_contains": "linear_not_consumed",
+      "mutant": null
+    },
+    {
+      "id": "errdefer_rollback",
+      "chapter": "05_errors",
+      "chapter_title": "Typed Failures & Structured Cleanup",
+      "title": "Failure-only rollback with errdefer",
+      "path": "exercises/05_errors/errdefer_rollback.blood",
+      "solution": "solutions/05_errors/errdefer_rollback.blood",
+      "mode": "test",
+      "goal": "Use `errdefer` to roll back partial state mutations only when a subsequent fallible check fails.",
+      "guide": "effects",
+      "tests": [
+        "commits valid ledger entry and keeps state",
+        "rolls back partial state on errdefer failure"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Right after pushing to `ledger.entries` and updating `ledger.balance`, add an `errdefer { ... }` block.",
+        "Inside `errdefer { ... }`, restore `ledger.balance = prev_balance` and call `ledger.entries.truncate(prev_len)`."
+      ],
+      "takeaway": "`errdefer` executes only on failure exits, making transactional rollbacks concise without affecting the happy path.",
+      "expected_fail_stage": "test",
+      "expected_fail_contains": "-70 != 30",
+      "mutant": null
+    },
+    {
+      "id": "custom_service",
+      "chapter": "06_effects",
+      "chapter_title": "Services, Layers & Effects",
+      "title": "Custom service, layer, and provide",
+      "path": "exercises/06_effects/custom_service.blood",
+      "solution": "solutions/06_effects/custom_service.blood",
+      "mode": "test",
+      "goal": "Declare `needs { Greeter }` on a function using a custom `service` and swap concrete `layer`s in tests via `provide`.",
+      "guide": "effects",
+      "tests": [
+        "greets formally when formal layer is provided",
+        "swaps greeter layer cleanly in tests"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Any function invoking an operation on `Greeter` must list it after the return type: `pub fn greet(name: str) -> str needs { Greeter }`.",
+        "Tests supply concrete implementations lexically with `provide { FormalGreeter } { ... }` and `provide { CasualGreeter } { ... }`."
+      ],
+      "takeaway": "Services and layers decouple capability interfaces from implementations with zero mocking frameworks\u2014just `needs { S }` and `provide { L } { ... }`.",
+      "expected_fail_stage": "check",
+      "expected_fail_contains": "service_wiring",
+      "mutant": null
+    },
+    {
+      "id": "service_wiring",
+      "chapter": "06_effects",
+      "chapter_title": "Services, Layers & Effects",
+      "title": "Helper wiring and middleware layers",
+      "path": "exercises/06_effects/service_wiring.blood",
+      "solution": "solutions/06_effects/service_wiring.blood",
+      "mode": "test",
+      "goal": "Propagate `needs { Pricing }` across helper call chains and compose a wrapping middleware layer over its base provider.",
+      "guide": "effects",
+      "tests": [
+        "computes cart total across helper chain",
+        "stacks discount middleware over base pricing"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Add `needs { Pricing }` to both `line_total` and `cart_total` so the capability flows through the helper chain.",
+        "Because `DiscountPricing(20)` declares `needs { Pricing }`, provide the base layer alongside it: `provide { BasePricing, DiscountPricing(20) } { ... }`."
+      ],
+      "takeaway": "Middleware layers (`layer Wrap: S needs { S }`) compose cleanly inside a single `provide { Base, Wrap }` block, and the compiler catches every missing provider at check time.",
+      "expected_fail_stage": "check",
+      "expected_fail_contains": "missing_provider",
+      "mutant": null
+    },
+    {
+      "id": "memfs_clock",
+      "chapter": "06_effects",
+      "chapter_title": "Services, Layers & Effects",
+      "title": "Deterministic MemFs and Clock tests",
+      "path": "exercises/06_effects/memfs_clock.blood",
+      "solution": "solutions/06_effects/memfs_clock.blood",
+      "mode": "test",
+      "goal": "Implement filesystem + clock logic and verify it deterministically using `std.sys.MemFs`, `Clock.Fixed`, and `Clock.Test`.",
+      "guide": "effects",
+      "tests": [
+        "writes and reads checkpoint with memfs and fixed clock",
+        "advances deterministic test clock between checkpoints"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "In `record_checkpoint`, call `let now = std.sys.Clock.now()` and write `\"${now}:${label}\"` via `std.sys.write_text(path, ...)?`.",
+        "In `read_checkpoint`, return `std.sys.Fs.read_text(path)?`."
+      ],
+      "takeaway": "Because `std.sys.Fs` and `std.sys.Clock` are ordinary Blood services, swapping in `MemFs` and `Clock.Fixed`/`Clock.Test` turns I/O and time code into fast, zero-flake pure tests.",
+      "expected_fail_stage": "test",
+      "expected_fail_contains": "0:ready",
+      "mutant": null
+    },
+    {
+      "id": "host_cli",
+      "chapter": "06_effects",
+      "chapter_title": "Services, Layers & Effects",
+      "title": "Runnable CLI with std.sys.Host",
+      "path": "exercises/06_effects/host_cli.blood",
+      "solution": "solutions/06_effects/host_cli.blood",
+      "mode": "run",
+      "goal": "Wire `provide { std.sys.Host }` inside `pub fn main() -> u8`, write `bloodbath ready: 3 items` to `Stdio.write_out`, and exit `0`.",
+      "guide": "effects",
+      "tests": [],
+      "seeds": "",
+      "expected_stdout": "bloodbath ready: 3 items",
+      "hints": [
+        "Change `format_banner(0)` to `format_banner(3)` so the greeting prints `bloodbath ready: 3 items`.",
+        "Encode the string into `std.bytes.Bytes`, pass `buf.view_of()` to `std.sys.Stdio.write_out(...)?`, and return `0` on success."
+      ],
+      "takeaway": "Root entrypoints (`pub fn main() -> u8`) wire real operating-system capabilities in one place via `provide { std.sys.Host } { ... }`.",
+      "expected_fail_stage": "run",
+      "expected_fail_contains": "bloodbath ready: 0 items",
+      "mutant": null
+    },
+    {
+      "id": "quiz2",
+      "chapter": "quizzes",
+      "chapter_title": "Quizzes",
+      "title": "Quiz 2: Transactional Config Store",
+      "path": "exercises/quizzes/quiz2.blood",
+      "solution": "solutions/quizzes/quiz2.blood",
+      "mode": "test",
+      "goal": "Combine linear handles with `defer`, failure-only `errdefer` rollback, typed `fails`, and swappable services tested on `MemFs` + `Clock`.",
+      "guide": "effects",
+      "tests": [
+        "persists valid config with timestamp and caches value",
+        "rolls back cache on policy rejection and empty value",
+        "swaps policy layer and records advancing test clock"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Save `let prev = store.cache.lookup(key)` before `store.cache.insert(key.clone(), value.clone())`, then add an `errdefer` matching `prev` to restore `.Some(old)` or `store.cache.remove(key)` on `.None`.",
+        "Validate `if !ConfigPolicy.allow_key(key) { fail .RejectedKey { key: key.clone() } }` and `if value.is_empty() { fail .EmptyValue }`.",
+        "Read `let now = std.sys.Clock.now()` and persist `\"${now}:${value}\"` to `\"${store.dir}/${key}.cfg\"` via `std.sys.write_text(...)?`."
+      ],
+      "takeaway": "Ownership, linearity, `defer`/`errdefer`, typed failures, and effect layers compose together into small, rock-solid transactional code that tests purely in memory.",
+      "expected_fail_stage": "test",
+      "expected_fail_contains": "rejected:sys.secret",
+      "mutant": null
+    },
+    {
+      "id": "bytes_buf",
+      "chapter": "07_bytes",
+      "chapter_title": "Bytes, Slices & Binary",
+      "title": "Assemble text with Bytes and zero-copy into_str",
+      "path": "exercises/07_bytes/bytes_buf.blood",
+      "solution": "solutions/07_bytes/bytes_buf.blood",
+      "mode": "test",
+      "goal": "Use `std.bytes.Bytes.with_capacity`, `push_str`, `push_u64`, `[u8]` auto-borrowing, `to_str()`, and zero-copy `Bytes.into_str(move b)`.",
+      "guide": "bytes",
+      "tests": [
+        "formats metric line into owned str",
+        "auto-borrows Bytes and str as byte slices",
+        "snapshots with to_str then consumes with into_str"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Pre-allocate with `let b = std.bytes.Bytes.with_capacity(n)` \u2014 its starting length is `0`, ready for `push_str` and `push_u64`.",
+        "Call `std.bytes.Bytes.into_str(move b)?` to validate UTF-8 and transfer `b`'s buffer into an owned `str` without copying.",
+        "In `preview_and_consume`, call `b.to_str()?` first (which copies while keeping `b` alive), append `\" [done]\"`, and finish with `std.bytes.Bytes.into_str(move b)?`."
+      ],
+      "takeaway": "`std.bytes.Bytes` builds text and binary buffers without hidden refcounts; `to_str()` snapshots a copy, while `Bytes.into_str(move b)` transfers ownership zero-copy, and `[u8]` params auto-borrow `Bytes`, `str`, `Vec<u8>`, and `[u8; N]`.",
+      "expected_fail_stage": "test",
+      "expected_fail_contains": "assertion_failed"
+    },
+    {
+      "id": "zero_copy_scan",
+      "chapter": "07_bytes",
+      "chapter_title": "Bytes, Slices & Binary",
+      "title": "Scan lines and headers with zero-copy views",
+      "path": "exercises/07_bytes/zero_copy_scan.blood",
+      "solution": "solutions/07_bytes/zero_copy_scan.blood",
+      "mode": "test",
+      "goal": "Scan `[u8]` lines and delimiters using `std.bytes.next_line` and `std.bytes.find_byte` while keeping slices as `: view str`.",
+      "guide": "bytes",
+      "tests": [
+        "counts non-empty lines across LF and CRLF",
+        "extracts header value as a zero-copy view",
+        "finds matching header across multi-line block"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Loop `let at: u64 = 0` with `while at < src.len`, saving `let start = at` before `let end = std.bytes.next_line(src, mut at)`.",
+        "`std.bytes.find_byte(buf, from, to, 58u8)` searches `[from, to)` for `:` and returns `to` when absent.",
+        "Keep slice locals annotated as `let key: view str = doc[start..colon]` and `let val: view str = doc[val_start..end]` so Blood borrows directly without allocating."
+      ],
+      "takeaway": "`std.bytes.next_line`, `find_byte`, and `trim_ascii` scan raw slices with zero allocations; annotating string slices with `: view str` prevents accidental copies.",
+      "expected_fail_stage": "test",
+      "expected_fail_contains": "assertion_failed"
+    },
+    {
+      "id": "binary_framing",
+      "chapter": "07_bytes",
+      "chapter_title": "Bytes, Slices & Binary",
+      "title": "Encode and decode big-endian binary frames",
+      "path": "exercises/07_bytes/binary_framing.blood",
+      "solution": "solutions/07_bytes/binary_framing.blood",
+      "mode": "test",
+      "goal": "Use `std.bytes.Writer` and `std.bytes.Reader` (with `Copy` bookmarks and `fails { std.Malformed }`) to frame length-prefixed big-endian messages.",
+      "guide": "bytes",
+      "tests": [
+        "encodes and decodes multiple back-to-back frames",
+        "rejects bad magic and restores reader bookmark",
+        "rejects truncated payload and restores reader bookmark"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "In `encode_frame`, create `std.bytes.Writer.with_capacity(7 + payload.len)`, push `FRAME_MAGIC` with `push_u16_be`, `kind` with `push_u8`, `payload.len.to_u32()` with `push_u32_be`, and `payload` with `push_bytes`, then finish with `std.bytes.Writer.into_vec(move w)`.",
+        "Because `std.bytes.Reader` is `Copy`, start `decode_frame` with `let probe = r` and read from `probe`; if any field is `.None` or `magic != FRAME_MAGIC`, fail `std.Malformed { at: r.pos() }` with `r` untouched.",
+        "Once all fields and payload bytes succeed, commit `let _ = r.seek(probe.pos())` and return `Frame { kind, payload: body.to_vec() }`."
+      ],
+      "takeaway": "`std.bytes.Writer` and `std.bytes.Reader` make binary protocol framing explicit and bounds-checked, and `Reader`'s `Copy` semantics let you parse speculatively without losing your cursor position on error.",
+      "expected_fail_stage": "test",
+      "expected_fail_contains": "assertion_failed"
+    },
+    {
+      "id": "derives_json",
+      "chapter": "08_generics_traits",
+      "chapter_title": "Generics, Traits & Closures",
+      "title": "Derive Copy, Eq, Hash, and Json",
+      "path": "exercises/08_generics_traits/derives_json.blood",
+      "solution": "solutions/08_generics_traits/derives_json.blood",
+      "mode": "test",
+      "goal": "Derive `Copy`, `std.Eq`, and `std.Hash` for a composite map key and `std.Json` + `std.Eq` for JSON serialization with field defaults.",
+      "guide": "language",
+      "tests": [
+        "uses derived Copy, Eq, and Hash key in a Map",
+        "round-trips ServiceConfig through std.json",
+        "applies struct default when optional JSON field is omitted"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Add `@derive(Copy, std.Eq, std.Hash)` directly above `pub struct EndpointKey`.",
+        "Add `@derive(std.Json, std.Eq)` directly above `pub struct ServiceConfig`.",
+        "Never derive `Clone` \u2014 `.clone()` is built in for every type in Blood."
+      ],
+      "takeaway": "`@derive(Copy, std.Eq, std.Hash)` turns small structs into ergonomic `Map`/`Set` keys, and `@derive(std.Json)` generates typed JSON codecs that respect struct field defaults.",
+      "expected_fail_stage": "check",
+      "expected_fail_contains": "trait_impl"
+    },
+    {
+      "id": "traits_generics",
+      "chapter": "08_generics_traits",
+      "chapter_title": "Generics, Traits & Closures",
+      "title": "Define traits, impls, and bounded generics",
+      "path": "exercises/08_generics_traits/traits_generics.blood",
+      "solution": "solutions/08_generics_traits/traits_generics.blood",
+      "mode": "test",
+      "goal": "Implement a custom `trait` for a struct and constrain generic functions with `<T: Score>` bounds.",
+      "guide": "language",
+      "tests": [
+        "sums points across a slice of Quests",
+        "sums points across a slice of Bounties",
+        "picks higher score across two different Score types"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Add `impl Score for Bounty { fn points(b: Bounty) -> u64 { b.coins * 10 } }`.",
+        "Change `pub fn total_points<T>(...)` to `pub fn total_points<T: Score>(...)`.",
+        "Change `pub fn higher_score<A, B>(...)` to `pub fn higher_score<A: Score, B: Score>(...)`."
+      ],
+      "takeaway": "Blood traits declare shared behavior using `Self` (with a normal param name like `x: Self`, since `self` is reserved for refinement types), and generic functions require explicit `<T: Trait>` bounds to call trait methods.",
+      "expected_fail_stage": "check",
+      "expected_fail_contains": "trait_impl"
+    },
+    {
+      "id": "linear_generics",
+      "chapter": "08_generics_traits",
+      "chapter_title": "Generics, Traits & Closures",
+      "title": "Accept linear types in generics with ?Discard",
+      "path": "exercises/08_generics_traits/linear_generics.blood",
+      "solution": "solutions/08_generics_traits/linear_generics.blood",
+      "mode": "test",
+      "goal": "Relax the implicit `Discard` bound with `: ?Discard` so generic helpers work with both `linear` and ordinary types.",
+      "guide": "ownership",
+      "tests": [
+        "swaps a linear Ticket with a regular value",
+        "consumes a linear Ticket through a generic callback",
+        "still works on ordinary Discard types"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Plain `<T>` on a Blood `fn` implicitly requires `T: Discard`, rejecting `linear` structs.",
+        "Update `swap_pair` to `pub fn swap_pair<A: ?Discard, B: ?Discard>(move a: A, move b: B) -> (B, A)`.",
+        "Update `consume_with` to `pub fn consume_with<T: ?Discard, R>(move value: T, f: (move T) -> R) -> R`."
+      ],
+      "takeaway": "Adding `: ?Discard` to a generic function's type parameters promises that the function never silently drops values of that type, enabling reuse across both linear resources and ordinary values.",
+      "expected_fail_stage": "check",
+      "expected_fail_contains": "requires `Discard`"
+    },
+    {
+      "id": "closures_hof",
+      "chapter": "08_generics_traits",
+      "chapter_title": "Generics, Traits & Closures",
+      "title": "Higher-order functions and second-class closures",
+      "path": "exercises/08_generics_traits/closures_hof.blood",
+      "solution": "solutions/08_generics_traits/closures_hof.blood",
+      "mode": "test",
+      "goal": "Fix a multi-argument closure parameter type (`(u64, u64) -> u64`) and pass second-class closures directly inline at call sites.",
+      "guide": "language",
+      "tests": [
+        "applies inline closure twice",
+        "folds a slice with a two-argument closure",
+        "counts elements matching an inline predicate"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "In `fold_u64`, change `combine: u64 -> u64` to `combine: (u64, u64) -> u64`.",
+        "Blood closures are second-class: remove `let step = ...` and pass the closure directly as a trailing block: `apply_twice(n) { v => v * 2 } + 1`.",
+        "In `sum_evens`, pass the closure inline too: `fold_u64(xs, 0) { acc, x => if x % 2 == 0 { acc + x } else { acc } }`."
+      ],
+      "takeaway": "Closures in Blood are zero-allocation and second-class \u2014 always pass them inline at the call site, using `A -> B` or `(A, B) -> R` for function parameter types.",
+      "expected_fail_stage": "check",
+      "expected_fail_contains": "second-class"
+    },
+    {
+      "id": "write_tests",
+      "chapter": "09_testing",
+      "chapter_title": "Testing & Properties",
+      "title": "Catch a boundary bug with tests",
+      "path": "exercises/09_testing/write_tests.blood",
+      "solution": "solutions/09_testing/write_tests.blood",
+      "mode": "write_tests",
+      "goal": "Add boundary assertions for `qty == min_qty` so the test suite catches an off-by-one mutant (`>` instead of `>=`).",
+      "guide": "testing",
+      "tests": [
+        "applies bulk discount above threshold"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Do NOT modify `bulk_total` \u2014 only add assertions or a new `test \"...\" { ... }` block.",
+        "The starter test checks `qty = 3` (below `10`) and `qty = 20` (above `10`), both of which behave identically under `qty >= min_qty` and `qty > min_qty`.",
+        "Add an exact-boundary check such as `assert bulk_total(100, 10, 10, 20) == 800`."
+      ],
+      "takeaway": "Tests that only check interior values miss off-by-one boundary bugs; always assert the exact threshold (`qty == min_qty`) where branch conditions flip.",
+      "expected_fail_stage": "mutant",
+      "expected_fail_contains": "did not catch",
+      "mutant": {
+        "target": "if qty >= min_qty {",
+        "replacement": "if qty > min_qty {",
+        "description": "off-by-one threshold: uses qty > min_qty instead of qty >= min_qty"
+      }
+    },
+    {
+      "id": "seeded_tape",
+      "chapter": "09_testing",
+      "chapter_title": "Testing & Properties",
+      "title": "Verify round-trip properties with seeded Tape tests",
+      "path": "exercises/09_testing/seeded_tape.blood",
+      "solution": "solutions/09_testing/seeded_tape.blood",
+      "mode": "test",
+      "goal": "Implement reversible ZigZag and bit-packed pair codecs verified across 16 deterministic `(seed: u64, mut t: std.Tape)` runs.",
+      "guide": "testing",
+      "tests": [
+        "zigzag round-trips signed integers from tape",
+        "pack_pair round-trips u32 pairs from tape"
+      ],
+      "seeds": "0:16",
+      "expected_stdout": "",
+      "hints": [
+        "For `n < 0`, `zigzag_encode` maps `-1 -> 1`, `-2 -> 3`, etc.: `(-(n + 1)).to_u64() * 2 + 1` (writing `n + 1` first avoids overflow on `i64` extremes).",
+        "In `zigzag_decode`, even `u` decodes to `(u / 2).to_i64()`, while odd `u` decodes to `-((u / 2).to_i64()) - 1`.",
+        "In `pack_pair`, shift `hi` left by 32 bits and OR with `lo`: `(hi.to_u64() << 32) | lo.to_u64()`. Unpack with `>> 32` and `& 0xFFFF_FFFFu64`."
+      ],
+      "takeaway": "Seeded `test \"...\" (seed: u64, mut t: std.Tape)` blocks draw reproducible inputs (`int_span`, `uint_span`, `draw<T>()`) across `--seeds START:COUNT` to test algebraic round-trip invariants.",
+      "expected_fail_stage": "test",
+      "expected_fail_contains": "assertion_failed"
+    },
+    {
+      "id": "isolated_harness",
+      "chapter": "09_testing",
+      "chapter_title": "Testing & Properties",
+      "title": "Test stateful I/O with MemFs, Clock.Test, and Stdio.Capture",
+      "path": "exercises/09_testing/isolated_harness.blood",
+      "solution": "solutions/09_testing/isolated_harness.blood",
+      "mode": "test",
+      "goal": "Implement a stateful checkpoint logger and verify it deterministically inside `provide { std.sys.MemFs, std.sys.Clock.Test, std.sys.Stdio.Capture }`.",
+      "guide": "testing",
+      "tests": [
+        "records checkpoint to MemFs and Stdio.Capture with Clock.Test",
+        "appends multiple checkpoints across clock advances"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Read the deterministic timestamp with `let ts = std.sys.Clock.now()`.",
+        "Check `if std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { \"\" }` to preserve earlier lines before writing `\"${prev}${ts}:${label}\\n\"` via `std.sys.write_text(path, updated)?`.",
+        "Emit the confirmation line with `std.sys.Stdio.write_out(\"saved ${label} @ ${ts}\\n\")?` and return `ts`."
+      ],
+      "takeaway": "Composing `std.sys.MemFs`, `std.sys.Clock.Test`, and `std.sys.Stdio.Capture` inside `provide { ... }` lets you test real filesystem, time, and stdout behavior deterministically without touching disk.",
+      "expected_fail_stage": "test",
+      "expected_fail_contains": "assert failed"
+    },
+    {
+      "id": "scoped_tasks",
+      "chapter": "10_concurrency",
+      "chapter_title": "Concurrency & Parallelism",
+      "title": "Join linear scoped tasks",
+      "path": "exercises/10_concurrency/scoped_tasks.blood",
+      "solution": "solutions/10_concurrency/scoped_tasks.blood",
+      "mode": "test",
+      "goal": "Fork independent computations inside a `scope { ... }` and consume every linear `Task` handle with `std.tasks.Task.join_ok(move t)`.",
+      "guide": "concurrency",
+      "tests": [
+        "computes report across scoped tasks",
+        "handles single element range deterministically"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "`fork { ... }` returns a linear `std.tasks.Task<T, E>` handle that must be consumed before the `scope` exits.",
+        "Call `let evens = std.tasks.Task.join_ok(move t_evens)` and return `Report { total, evens }`."
+      ],
+      "takeaway": "Structured `scope` + linear `Task` handles prevent leaked background work at compile time, and `Tasks.Deterministic` makes fiber tests reproducible.",
+      "expected_fail_stage": "check",
+      "expected_fail_contains": "linear_not_consumed",
+      "mutant": null
+    },
+    {
+      "id": "all_race",
+      "chapter": "10_concurrency",
+      "chapter_title": "Concurrency & Parallelism",
+      "title": "Combine fallible branches with all",
+      "path": "exercises/10_concurrency/all_race.blood",
+      "solution": "solutions/10_concurrency/all_race.blood",
+      "mode": "test",
+      "goal": "Use `all { ... }` to evaluate independent fallible workers concurrently and convert typed failures into `Result<Profile, FetchError>` deterministically.",
+      "guide": "concurrency",
+      "tests": [
+        "combines score and tier concurrently with all",
+        "propagates typed failures from either all branch"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Destructure `let (score, tier) = all { fetch_score(user_id)?, fetch_tier(user_id)? }` inside `load_profile`.",
+        "In `load_profile_result`, catch `e => .Err(e)` instead of returning a placeholder `.Ok(...)`."
+      ],
+      "takeaway": "`all { ... }` runs branches concurrently, cancels and joins siblings if any branch fails, and propagates the exact typed error into the enclosing `fails` row.",
+      "expected_fail_stage": "test",
+      "expected_fail_contains": "assertion_failed",
+      "mutant": null
+    },
+    {
+      "id": "channels",
+      "chapter": "10_concurrency",
+      "chapter_title": "Concurrency & Parallelism",
+      "title": "Release linear channels and sinks",
+      "path": "exercises/10_concurrency/channels.blood",
+      "solution": "solutions/10_concurrency/channels.blood",
+      "mode": "test",
+      "goal": "Complete a bounded `std.sync.Channel<T>` / `Sink<T>` producer-consumer pipeline under `Tasks.Deterministic` and consume both linear handles cleanly.",
+      "guide": "concurrency",
+      "tests": [
+        "streams doubled items through bounded channel",
+        "handles empty producer stream cleanly"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Both `tx: std.sync.Sink<u64>` and `ch: std.sync.Channel<u64>` are linear values that cannot be dropped implicitly.",
+        "After `scope { ... }` finishes, call `std.sync.Sink.release(move tx)` and `std.sync.Channel.release(move ch)` before returning `total`."
+      ],
+      "takeaway": "Linear `Channel<T>` and `Sink<T>` handles enforce clean shutdown and zero leaked queues at compile time.",
+      "expected_fail_stage": "check",
+      "expected_fail_contains": "linear_not_consumed",
+      "mutant": null
+    },
+    {
+      "id": "shared_parallel",
+      "chapter": "10_concurrency",
+      "chapter_title": "Concurrency & Parallelism",
+      "title": "Coordinate shared Mutex state and par_map",
+      "path": "exercises/10_concurrency/shared_parallel.blood",
+      "solution": "solutions/10_concurrency/shared_parallel.blood",
+      "mode": "test",
+      "goal": "Accumulate chunk sums concurrently through an inline `std.sync.Mutex<u64>` across scoped forks, and implement an order-preserving slice transform with `std.tasks.par_map`.",
+      "guide": "concurrency",
+      "tests": [
+        "accumulates chunk sums through scoped mutex",
+        "scales slice in order with par_map"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Loop with an index `i: u64`, capture `let idx = i` per iteration, fork `add_chunk_to_mutex(acc, chunks[idx])`, push each linear handle into a `Vec`, and join every handle with `for h in move handles { std.tasks.Task.join_ok(move h) }`.",
+        "Because `acc` is an inline linear `Mutex`, finish by returning `std.sync.Mutex.into_inner(move acc)`.",
+        "For `scale_parallel`, return `std.tasks.par_map(values, |v| v * factor)`."
+      ],
+      "takeaway": "Inline `Mutex<T>` gives zero-heap mutual exclusion across scoped tasks, while `par_map` parallelizes pure slice transforms deterministically.",
+      "expected_fail_stage": "test",
+      "expected_fail_contains": "assert",
+      "mutant": null
+    },
+    {
+      "id": "lint_clinic",
+      "chapter": "11_lint_idioms",
+      "chapter_title": "Lints & Idiomatic Blood",
+      "title": "Clean up blood lint warnings",
+      "path": "exercises/11_lint_idioms/lint_clinic.blood",
+      "solution": "solutions/11_lint_idioms/lint_clinic.blood",
+      "mode": "lint",
+      "goal": "Resolve every `blood lint` correctness and effect-row finding (`empty_catch_swallow`, `unused_local`, `unused_fails`, `unused_needs`) while keeping all tests green.",
+      "guide": "style",
+      "tests": [
+        "parses port with explicit fallback",
+        "clamps and formats endpoints cleanly"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Return the fallback directly from the `try { std.num.parse_u64(raw)? } catch { std.Malformed { .. } => fallback, std.Overflow => fallback }` expression instead of mutating a variable and returning `{}`.",
+        "Delete the dead `unused_span` local and drop the unused `fails { std.Malformed }` from `clamp_port` and unused `needs { std.sys.Clock }` from `format_endpoint` (updating the test calls accordingly)."
+      ],
+      "takeaway": "`blood lint` catches swallowed failures, dead bindings, and over-declared `needs`/`fails` rows before they mislead callers.",
+      "expected_fail_stage": "lint",
+      "expected_fail_contains": "empty_catch_swallow",
+      "mutant": null
+    },
+    {
+      "id": "ownership_idioms",
+      "chapter": "11_lint_idioms",
+      "chapter_title": "Lints & Idiomatic Blood",
+      "title": "Eliminate redundant and needless clones",
+      "path": "exercises/11_lint_idioms/ownership_idioms.blood",
+      "solution": "solutions/11_lint_idioms/ownership_idioms.blood",
+      "mode": "lint",
+      "goal": "Fix `blood lint` ownership and `Copy` findings (`unmarked_copy`, `redundant_self_copy`, `needless_clone`) so values copy or move with zero wasted allocations.",
+      "guide": "ownership",
+      "tests": [
+        "computes metric totals without redundant copies",
+        "moves owned labels and tags without needless clones"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "Add `Copy` to `Metric`'s derive list (`@derive(Copy, std.Eq)`) since all its fields are `u64`.",
+        "Remove `.clone()` on `m.hits` and `m.misses` (`u64` copies automatically).",
+        "In `promote_label` and `merge_tags`, `label` and `left` are owned `move` parameters at their last use \u2014 return `label` directly and bind `let out = left` without `.clone()`."
+      ],
+      "takeaway": "Mark small value types `@derive(Copy)` and let Blood move owned values at their last use instead of paying for needless `.clone()` allocations.",
+      "expected_fail_stage": "lint",
+      "expected_fail_contains": "needless_clone",
+      "mutant": null
+    },
+    {
+      "id": "quiz3",
+      "chapter": "quizzes",
+      "chapter_title": "Quizzes",
+      "title": "Quiz 3: Framed JSON telemetry pipeline",
+      "path": "exercises/quizzes/quiz3.blood",
+      "solution": "solutions/quizzes/quiz3.blood",
+      "mode": "test",
+      "goal": "Combine binary framing (`std.bytes.Writer`/`Reader`), typed `fails { std.Malformed }`, `@derive(std.Json)`, deterministic scoped concurrency (`Tasks.Deterministic`), and a seeded `std.Tape` roundtrip property test.",
+      "guide": "overview",
+      "tests": [
+        "framed json roundtrip holds across tape inputs",
+        "rejects malformed frames cleanly",
+        "processes mixed valid and malformed frames concurrently"
+      ],
+      "seeds": "",
+      "expected_stdout": "",
+      "hints": [
+        "In `encode_frame`, encode with `std.json.encode(pkt)`, borrow as `let payload: [u8] = json`, write `u16_be(FRAME_VERSION)`, `u32_be(payload.len().to_u32())`, and `push_bytes(payload)` into `std.bytes.Writer`.",
+        "In `decode_frame`, read version and length with `std.bytes.Reader`, verify `ver == FRAME_VERSION` and `r.remaining() == want_len` before `r.take(want_len)` (so no live view of `r` overlaps `r.remaining()`), then call `std.bytes.to_str(payload)?` and `std.json.decode<TelemetryPacket>(text)?` (mapping `std.json.Bad` to `std.Malformed`).",
+        "In `process_batch`, fork `decode_outcome(frames[idx])` inside `scope { ... }`, join each task with `std.tasks.Task.join_ok(move t)`, and tally valid count, malformed count, and reading sum."
+      ],
+      "takeaway": "Blood's binary `Reader`/`Writer`, typed failures, `@derive(std.Json)`, deterministic fibers, and `std.Tape` property tests compose cleanly into a single lint-clean pipeline.",
+      "expected_fail_stage": "test",
+      "expected_fail_contains": "assertion_failed",
+      "mutant": null
+    }
+  ]
+}

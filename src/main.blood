@@ -1,0 +1,391 @@
+namespace bloodbath
+
+priv fn print_usage(p: Palette) needs { std.sys.Stdio } {
+    println("${c_crimson(p, "bloodbath")} — interactive exercises for the Blood programming language")
+    println("")
+    println("Usage:")
+    println("  bloodbath [options] [command]")
+    println("")
+    println("Commands:")
+    println("  watch [id]                 Interactive watch mode (default)")
+    println("  run [id] [--lint]          Verify current or named exercise once")
+    println("  list [--chapter <sub>]     Show chapters and completion progress")
+    println("  hint [id] [--all]          Show next hint (or all hints)")
+    println("  next                       Advance to next pending exercise")
+    println("  reset [id | --all]         Restore starter file(s) from snapshot")
+    println("  solution [id] [--diff]     Show reference solution (or diff)")
+    println("  verify [--no-cache]        Verify every exercise in the workspace")
+    println("  doctor [--clean-cache]     Check Blood compiler and sandbox health")
+    println("  dev check [flags]          Validate starters and lint-clean solutions")
+    println("")
+    println("Global options:")
+    println("  --no-color                 Disable ANSI colors")
+    println("  --blood-bin <path>         Override blood compiler path")
+    println("  -h, --help                 Print this help")
+    println("  -V, --version              Print bloodbath version")
+}
+
+priv fn find_root() -> str needs { std.sys.Fs } {
+    if std.sys.Fs.exists("exercises.json") ?? false {
+        let resolved = try { std.sys.Fs.resolve(".")? } catch { std.sys.IoError { .. } => "." }
+        return resolved
+    }
+    "."
+}
+
+priv fn dispatch(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Tty, std.sys.Poll } {
+    let no_color = false
+    let blood_override = ""
+    let pos = Vec.new<str>()
+    let i: u64 = 0
+    while i < args.len() {
+        let a = args[i]
+        if a == "--no-color" {
+            no_color = true
+        } else if a == "--blood-bin" && i + 1 < args.len() {
+            i = i + 1
+            blood_override = args[i].clone()
+        } else if a == "-h" || a == "--help" {
+            let p = make_palette(no_color)
+            print_usage(p)
+            return 0
+        } else if a == "-V" || a == "--version" {
+            println("bloodbath 0.1.0 (pure Blood)")
+            return 0
+        } else {
+            pos.push(a.clone())
+        }
+        i = i + 1
+    }
+
+    let p = make_palette(no_color)
+    let cmd = if pos.len() > 0 { pos[0].clone() } else { "watch" }
+
+    let root = find_root()
+    let manifest_path = std.path.join(root, "exercises.json")
+    let m = try {
+        load_manifest(manifest_path)?
+    } catch {
+        std.sys.IoError { .. } => {
+            println("${c_crimson(p, "error:")} could not find `exercises.json` in `${root}`.")
+            println("Run `bloodbath` from the root of the bloodbath repository.")
+            return 1
+        },
+        std.Malformed { .. } => {
+            println("${c_crimson(p, "error:")} `exercises.json` is not valid UTF-8.")
+            return 1
+        },
+        std.json.Bad { at, .. } => {
+            println("${c_crimson(p, "error:")} invalid JSON in `exercises.json` near byte ${at}.")
+            return 1
+        },
+        ManifestError.BadFormat { msg } => {
+            println("${c_crimson(p, "error:")} invalid manifest: ${msg}")
+            return 1
+        },
+    }
+
+    try { ensure_orig_snapshots(root, m)? } catch {
+        std.sys.IoError { path, .. } => std.sys.Stdio.eprintln("warning: snapshot skipped (${path})"),
+        std.Malformed { .. } => std.sys.Stdio.eprintln("warning: snapshot skipped (invalid UTF-8)"),
+    }
+
+    let st = load_state(root, m)
+
+    if cmd == "list" {
+        let filter = ""
+        let k: u64 = 1
+        while k < pos.len() {
+            if pos[k] == "--chapter" && k + 1 < pos.len() {
+                k = k + 1
+                filter = pos[k].clone()
+            }
+            k = k + 1
+        }
+        render_list(p, m, st, filter)
+        return 0
+    }
+
+    if cmd == "hint" {
+        let target = ""
+        let show_all = false
+        let k: u64 = 1
+        while k < pos.len() {
+            if pos[k] == "--all" {
+                show_all = true
+            } else if target.is_empty() {
+                target = pos[k].clone()
+            }
+            k = k + 1
+        }
+        let id = if target.is_empty() { st.current.clone() } else { target }
+        match find_exercise_index(m, id) {
+            .Some(idx) => {
+                let ex = m.exercises[idx].clone()
+                let count = if show_all { ex.hints.len() } else { next_hint_count(mut st, ex.id, ex.hints.len()) }
+                save_state_warn(root, st)
+                render_hints(p, ex, count)
+                return 0
+            },
+            .None => {
+                println("${c_crimson(p, "error:")} unknown exercise `${id}`.")
+                return 1
+            },
+        }
+    }
+
+    if cmd == "solution" {
+        let target = ""
+        let show_diff = false
+        let k: u64 = 1
+        while k < pos.len() {
+            if pos[k] == "--diff" {
+                show_diff = true
+            } else if target.is_empty() {
+                target = pos[k].clone()
+            }
+            k = k + 1
+        }
+        let id = if target.is_empty() { st.current.clone() } else { target }
+        match find_exercise_index(m, id) {
+            .Some(idx) => {
+                let ex = m.exercises[idx].clone()
+                let sol_text = try { std.sys.Fs.read_text(std.path.join(root, ex.solution))? } catch {
+                    std.sys.IoError { .. } => {
+                        println("${c_crimson(p, "error:")} missing solution file `${ex.solution}`.")
+                        return 1
+                    },
+                    std.Malformed { .. } => {
+                        println("${c_crimson(p, "error:")} solution file is not valid UTF-8.")
+                        return 1
+                    },
+                }
+                if show_diff {
+                    let cur_text = read_text_opt(std.path.join(root, ex.path)) ?? ""
+                    render_line_diff(
+                        p,
+                        DiffSide { label: ex.path.clone(), text: cur_text },
+                        DiffSide { label: ex.solution.clone(), text: sol_text },
+                    )
+                } else {
+                    println("${c_cyan(p, "Reference solution")} (${ex.solution}):")
+                    println("")
+                    println(sol_text)
+                }
+                return 0
+            },
+            .None => {
+                println("${c_crimson(p, "error:")} unknown exercise `${id}`.")
+                return 1
+            },
+        }
+    }
+
+    if cmd == "reset" {
+        let reset_all = false
+        let target = ""
+        let k: u64 = 1
+        while k < pos.len() {
+            if pos[k] == "--all" {
+                reset_all = true
+            } else if target.is_empty() {
+                target = pos[k].clone()
+            }
+            k = k + 1
+        }
+        if reset_all {
+            let count: u64 = 0
+            let failed: u64 = 0
+            for ex in m.exercises {
+                let ok = try { reset_exercise(root, ex, mut st)? } catch {
+                    std.sys.IoError { .. } => false,
+                    std.Malformed { .. } => false,
+                }
+                if ok {
+                    count = count + 1
+                } else {
+                    failed = failed + 1
+                    println("${c_crimson(p, "error:")} failed to reset `${ex.id}` (${ex.path})")
+                }
+            }
+            st.current = next_pending_id(m, st)
+            save_state_warn(root, st)
+            if failed > 0 {
+                println("${c_crimson(p, "Reset ${count} exercise(s), but ${failed} failed.")}")
+                return 1
+            }
+            println(c_green(p, "Reset ${count} exercise(s) to their original starter code."))
+            return 0
+        }
+        let id = if target.is_empty() { st.current.clone() } else { target }
+        match find_exercise_index(m, id) {
+            .Some(idx) => {
+                let ex = m.exercises[idx].clone()
+                let ok = try { reset_exercise(root, ex, mut st)? } catch {
+                    std.sys.IoError { .. } => false,
+                    std.Malformed { .. } => false,
+                }
+                if ok {
+                    save_state_warn(root, st)
+                    println(c_green(p, "Reset `${ex.id}` (${ex.path}). Previous attempt backed up in .bloodbath/backups/."))
+                    return 0
+                }
+                println("${c_crimson(p, "error:")} could not reset `${ex.id}`.")
+                return 1
+            },
+            .None => {
+                println("${c_crimson(p, "error:")} unknown exercise `${id}`.")
+                return 1
+            },
+        }
+    }
+
+    if cmd == "next" {
+        if !is_done(st, st.current) {
+            println("${c_yellow(p, "Current exercise `${st.current}` is not complete yet.")} Run `bloodbath run` first.")
+            return 1
+        }
+        match next_after(m, st, st.current) {
+            .Some(next_id) => {
+                st.current = next_id.clone()
+                save_state_warn(root, st)
+                println("Advanced to `${next_id}`.")
+                return 0
+            },
+            .None => {
+                println(c_green(p, "All exercises are already complete!"))
+                return 0
+            },
+        }
+    }
+
+    let blood_bin = try { resolve_blood_bin(blood_override)? } catch {
+        CompilerError.NotFound { msg } => {
+            println("${c_crimson(p, "error:")} ${msg}")
+            return 1
+        },
+    }
+
+    if cmd == "doctor" {
+        let clean = false
+        let k: u64 = 1
+        while k < pos.len() {
+            if pos[k] == "--clean-cache" { clean = true }
+            k = k + 1
+        }
+        if clean {
+            try { std.sys.Fs.remove_tree(sandbox_dir(root))? } catch {
+                std.sys.IoError { path, .. } => std.sys.Stdio.eprintln("note: skipped removing ${path}"),
+            }
+            try { std.sys.Fs.remove_tree(sandbox_db_dir(root))? } catch {
+                std.sys.IoError { path, .. } => std.sys.Stdio.eprintln("note: skipped removing ${path}"),
+            }
+            println(c_green(p, "Cleaned .bloodbath/sandbox and .bloodbath/db."))
+        }
+        let ver = blood_version(blood_bin)
+        println("${c_crimson(p, "bloodbath doctor")}")
+        println("  blood binary:   ${blood_bin}")
+        println("  blood version:  ${ver}")
+        println("  target version: ${m.blood_version}")
+        println("  workspace:      ${root}")
+        println("  exercises:      ${m.exercises.len()} (${done_count(m, st)} complete)")
+        return 0
+    }
+
+    if cmd == "run" {
+        let target = ""
+        let require_lint = false
+        let k: u64 = 1
+        while k < pos.len() {
+            if pos[k] == "--lint" {
+                require_lint = true
+            } else if target.is_empty() {
+                target = pos[k].clone()
+            }
+            k = k + 1
+        }
+        let id = if target.is_empty() { st.current.clone() } else { target }
+        match find_exercise_index(m, id) {
+            .Some(idx) => {
+                let ex = m.exercises[idx].clone()
+                let res = verify_exercise_file(blood_bin, root, ex, VerifyOptions { require_lint })
+                if res.passed {
+                    mark_done(mut st, ex.id)
+                    save_state_warn(root, st)
+                }
+                render_exercise_screen(p, m, st, ex, res, require_lint)
+                return if res.passed { 0 } else { 1 }
+            },
+            .None => {
+                println("${c_crimson(p, "error:")} unknown exercise `${id}`.")
+                return 1
+            },
+        }
+    }
+
+    if cmd == "verify" {
+        let no_cache = false
+        let k: u64 = 1
+        while k < pos.len() {
+            if pos[k] == "--no-cache" { no_cache = true }
+            k = k + 1
+        }
+        let passed: u64 = 0
+        let failed: u64 = 0
+        for ex in m.exercises {
+            let res = verify_exercise_file(blood_bin, root, ex, VerifyOptions { no_cache })
+            if res.passed {
+                mark_done(mut st, ex.id)
+                passed = passed + 1
+                println("${c_green(p, "PASS")} ${ex.chapter}/${ex.id} (${res.elapsed_ms}ms)")
+            } else {
+                failed = failed + 1
+                println("${c_crimson(p, "FAIL")} ${ex.chapter}/${ex.id} [${res.stage}] ${res.summary}")
+            }
+        }
+        save_state_warn(root, st)
+        println("")
+        println("Verified ${passed + failed} exercise(s): ${passed} passed, ${failed} failed.")
+        return if failed == 0 { 0 } else { 1 }
+    }
+
+    if cmd == "dev" {
+        if pos.len() < 2 || pos[1] != "check" {
+            println("Usage: bloodbath dev check [--filter <sub>] [--starters-only | --solutions-only]")
+            return 1
+        }
+        let opts = DevCheckOptions {}
+        let k: u64 = 2
+        while k < pos.len() {
+            if pos[k] == "--filter" && k + 1 < pos.len() {
+                k = k + 1
+                opts.filter = pos[k].clone()
+            } else if pos[k] == "--starters-only" {
+                opts.starters_only = true
+            } else if pos[k] == "--solutions-only" {
+                opts.solutions_only = true
+            }
+            k = k + 1
+        }
+        if opts.starters_only && opts.solutions_only {
+            println("${c_crimson(p, "error:")} --starters-only and --solutions-only cannot be combined.")
+            return 1
+        }
+        return run_dev_check(blood_bin, root, m, p, opts)
+    }
+
+    if cmd == "watch" {
+        let initial_id = if pos.len() > 1 { pos[1].clone() } else { "" }
+        return run_watch(blood_bin, root, m, mut st, p, initial_id)
+    }
+
+    println("${c_crimson(p, "error:")} unknown command `${cmd}`. Run `bloodbath --help`.")
+    1
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        dispatch(args)
+    }
+}

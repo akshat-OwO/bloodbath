@@ -1,0 +1,129 @@
+namespace lesson
+
+pub enum StoreError {
+    RejectedKey { key: str },
+    EmptyValue,
+}
+
+pub service ConfigPolicy {
+    fn allow_key(key: str) -> bool
+}
+
+pub layer AllowAppPrefix: ConfigPolicy {
+    fn allow_key(key: str) -> bool {
+        key.starts_with("app.")
+    }
+}
+
+pub layer AllowAllKeys: ConfigPolicy {
+    fn allow_key(key: str) -> bool {
+        !key.is_empty()
+    }
+}
+
+pub linear struct WriteLease {
+    key: str,
+}
+
+pub fn WriteLease.acquire(key: str) -> WriteLease {
+    WriteLease { key: key.clone() }
+}
+
+pub fn WriteLease.release(move lease: WriteLease) {
+    let WriteLease { key: _ } = move lease
+}
+
+pub struct ConfigStore {
+    dir: str,
+    cache: Map<str, str>,
+}
+
+pub fn ConfigStore.new(dir: str) -> ConfigStore {
+    ConfigStore { dir: dir.clone(), cache: Map.new<str, str>() }
+}
+
+pub fn ConfigStore.get_or(store: ConfigStore, key: str, fallback: str) -> str {
+    store.cache.lookup(key) ?? fallback.clone()
+}
+
+pub fn ConfigStore.put(
+    mut store: ConfigStore,
+    key: str,
+    value: str,
+) needs { std.sys.Fs, std.sys.Clock, ConfigPolicy } fails { StoreError, std.sys.IoError } {
+    let lease = WriteLease.acquire(key)
+    defer WriteLease.release(move lease)
+
+    let prev = store.cache.lookup(key)
+    store.cache.insert(key.clone(), value.clone())
+    errdefer {
+        match prev {
+            .Some(old) => store.cache.insert(key.clone(), old.clone()),
+            .None => {
+                let _ = store.cache.remove(key)
+            },
+        }
+    }
+
+    if !ConfigPolicy.allow_key(key) {
+        fail .RejectedKey { key: key.clone() }
+    }
+    if value.is_empty() {
+        fail .EmptyValue
+    }
+
+    let now = std.sys.Clock.now()
+    let path = "${store.dir}/${key}.cfg"
+    std.sys.write_text(path, "${now}:${value}")?
+}
+
+test "persists valid config with timestamp and caches value" {
+    provide { std.sys.MemFs, std.sys.Clock.Fixed, AllowAppPrefix } {
+        std.sys.Fs.make_dir_all("/cfg")?
+        let store = ConfigStore.new("/cfg")
+        store.put("app.mode", "fast")?
+        assert store.get_or("app.mode", "none") == "fast"
+        assert std.sys.Fs.read_text("/cfg/app.mode.cfg")? == "0:fast"
+    }
+}
+
+test "rolls back cache on policy rejection and empty value" {
+    provide { std.sys.MemFs, std.sys.Clock.Fixed, AllowAppPrefix } {
+        std.sys.Fs.make_dir_all("/cfg")?
+        let store = ConfigStore.new("/cfg")
+        store.put("app.mode", "safe")?
+
+        let rejected = try {
+            store.put("sys.secret", "nope")?
+            "ok"
+        } catch {
+            StoreError.RejectedKey { key } => "rejected:${key}",
+            StoreError.EmptyValue => "empty",
+            std.sys.IoError { .. } => "io",
+        }
+        assert rejected == "rejected:sys.secret"
+        assert store.get_or("sys.secret", "missing") == "missing"
+
+        let empty_err = try {
+            store.put("app.mode", "")?
+            "ok"
+        } catch {
+            StoreError.EmptyValue => "empty",
+            StoreError.RejectedKey { .. } => "rejected",
+            std.sys.IoError { .. } => "io",
+        }
+        assert empty_err == "empty"
+        assert store.get_or("app.mode", "missing") == "safe"
+    }
+}
+
+test "swaps policy layer and records advancing test clock" {
+    provide { std.sys.MemFs, std.sys.Clock.Test, AllowAllKeys } {
+        std.sys.Fs.make_dir_all("/cfg")?
+        let store = ConfigStore.new("/cfg")
+        std.sys.Clock.sleep(std.time.Duration { ns: 250 })
+        store.put("custom.flag", "on")?
+        assert store.get_or("custom.flag", "off") == "on"
+        assert std.sys.Fs.read_text("/cfg/custom.flag.cfg")? == "250:on"
+    }
+}

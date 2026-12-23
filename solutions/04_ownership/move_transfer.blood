@@ -1,0 +1,40 @@
+namespace lesson
+
+pub struct Parcel {
+    label: str,
+    weight: u64,
+}
+
+pub fn ship(mut manifest: Vec<Parcel>, move p: Parcel) {
+    manifest.push(move p)
+}
+
+pub fn dispatch_and_report(mut manifest: Vec<Parcel>, move p: Parcel) -> str {
+    let receipt = "${p.label}:${p.weight}"
+    ship(mut manifest, move p)
+    receipt
+}
+
+pub fn drain_inbox(mut inbox: Vec<str>) -> Vec<str> {
+    std.mem.take(mut inbox)
+}
+
+test "dispatches parcel and returns receipt summary" {
+    let manifest = Vec.new<Parcel>()
+    let pkt = Parcel { label: "medkit", weight: 4 }
+    let receipt = dispatch_and_report(mut manifest, move pkt)
+    assert receipt == "medkit:4"
+    assert manifest.len() == 1
+    assert manifest[0].label == "medkit"
+}
+
+test "drains inbox via std mem take" {
+    let inbox = Vec.new<str>()
+    inbox.push("ping")
+    inbox.push("pong")
+    let batch = drain_inbox(mut inbox)
+    assert inbox.is_empty()
+    assert batch.len() == 2
+    assert batch[0] == "ping"
+    assert batch[1] == "pong"
+}

@@ -1,0 +1,48 @@
+namespace lesson
+
+pub linear struct Ticket {
+    id: u64,
+}
+
+pub fn Ticket.issue(id: u64) -> Ticket {
+    Ticket { id }
+}
+
+pub fn Ticket.redeem(move t: Ticket) -> u64 {
+    let Ticket { id } = move t
+    id
+}
+
+pub fn claim_optional(move maybe: Option<Ticket>, bonus: u64) -> u64 {
+    match move maybe {
+        .Some(t) => t.redeem() + bonus,
+        .None => bonus,
+    }
+}
+
+pub fn redeem_batch(ids: Vec<u64>) -> u64 {
+    let batch = Vec.new_linear<Ticket>()
+    for id in ids {
+        batch.push_linear(Ticket.issue(id))
+    }
+    let total: u64 = 0
+    Vec.drain_with(move batch) { move t =>
+        total = total + t.redeem()
+    }
+    total
+}
+
+test "redeems or falls back on optional linear ticket" {
+    let some_t: Option<Ticket> = .Some(Ticket.issue(12))
+    let none_t: Option<Ticket> = .None
+    assert claim_optional(move some_t, 5) == 17
+    assert claim_optional(move none_t, 5) == 5
+}
+
+test "drains linear vec and sums all tickets" {
+    let ids = Vec.new<u64>()
+    ids.push(10)
+    ids.push(20)
+    ids.push(30)
+    assert redeem_batch(ids) == 60
+}

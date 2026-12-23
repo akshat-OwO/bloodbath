@@ -1,0 +1,48 @@
+namespace lesson
+
+pub fn pipeline_double_sum(items: Vec<u64>) -> u64 needs { std.tasks.Tasks } {
+    let ch = std.sync.Channel.new<u64>(4)
+    let tx = ch.sink()
+    let total = scope {
+        let producer = fork {
+            for x in items {
+                let _ = tx.send(x * 2)
+            }
+            std.sync.Sink.close(tx)
+        }
+        let consumer = fork {
+            let acc: u64 = 0
+            loop {
+                let next: Option<u64> = try {
+                    .Some(ch.recv()?)
+                } catch {
+                    std.sync.ChannelClosed => .None,
+                }
+                match next {
+                    .Some(v) => acc = acc + v,
+                    .None => break,
+                }
+            }
+            acc
+        }
+        std.tasks.Task.join_ok(move producer)
+        std.tasks.Task.join_ok(move consumer)
+    }
+    std.sync.Sink.release(move tx)
+    std.sync.Channel.release(move ch)
+    total
+}
+
+test "streams doubled items through bounded channel" {
+    provide { std.tasks.Tasks.Deterministic } {
+        let items: Vec<u64> = [1, 2, 3, 4, 5, 6]
+        assert pipeline_double_sum(items) == 42
+    }
+}
+
+test "handles empty producer stream cleanly" {
+    provide { std.tasks.Tasks.Deterministic } {
+        let empty = Vec.new<u64>()
+        assert pipeline_double_sum(empty) == 0
+    }
+}

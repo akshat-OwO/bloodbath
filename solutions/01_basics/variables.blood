@@ -1,0 +1,14 @@
+namespace lesson
+
+pub fn counter_summary(label: str, step: u64) -> str {
+    let count: u64 = 0
+    count = count + step
+    count = count + step
+    let revision: u64 = 1
+    "$label v${revision}: ${count}"
+}
+
+test "updates counter and formats summary" {
+    assert counter_summary("ticks", 5) == "ticks v1: 10"
+    assert counter_summary("jobs", 3) == "jobs v1: 6"
+}

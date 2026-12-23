@@ -1,0 +1,46 @@
+namespace lesson
+
+pub fn push_and_peek_last(mut nums: Vec<u64>, extra: u64) -> u64 {
+    nums.push(extra)
+    if nums.get_view(nums.len() - 1) is .Some(v) {
+        v.to_owned()
+    } else {
+        0
+    }
+}
+
+pub fn scale_in_place(mut nums: Vec<u64>, factor: u64) {
+    for x in mut nums {
+        x = x * factor
+    }
+}
+
+pub fn drain_total(move nums: Vec<u64>) -> u64 {
+    let total: u64 = 0
+    for x in move nums {
+        total = total + x
+    }
+    total
+}
+
+pub fn pop_or_zero(mut nums: Vec<u64>) -> u64 {
+    nums.pop() ?? 0
+}
+
+test "pushes pops and inspects with get_view" {
+    let xs: Vec<u64> = [10, 20]
+    assert push_and_peek_last(mut xs, 30) == 30
+    assert xs.len() == 3
+    assert pop_or_zero(mut xs) == 30
+    assert xs.len() == 2
+
+    let empty = Vec.new<u64>()
+    assert pop_or_zero(mut empty) == 0
+}
+
+test "scales elements in place and consumes vec" {
+    let xs: Vec<u64> = [2, 4, 6]
+    scale_in_place(mut xs, 3)
+    assert xs == [6, 12, 18]
+    assert drain_total(move xs) == 36
+}

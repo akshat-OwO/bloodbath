@@ -1,0 +1,33 @@
+namespace lesson
+
+pub service Greeter {
+    fn prefix() -> str
+}
+
+pub layer FormalGreeter: Greeter {
+    fn prefix() -> str {
+        "Greetings"
+    }
+}
+
+pub layer CasualGreeter: Greeter {
+    fn prefix() -> str {
+        "Hey"
+    }
+}
+
+pub fn greet(name: str) -> str needs { Greeter } {
+    "${Greeter.prefix()}, ${name}!"
+}
+
+test "greets formally when formal layer is provided" {
+    provide { FormalGreeter } {
+        assert greet("Ada") == "Greetings, Ada!"
+    }
+}
+
+test "swaps greeter layer cleanly in tests" {
+    provide { CasualGreeter } {
+        assert greet("Ada") == "Hey, Ada!"
+    }
+}

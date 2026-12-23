@@ -1,0 +1,47 @@
+namespace lesson
+
+// Structs in Blood support:
+//   - Default field values (`qty: u64 = 1`)
+//   - Field shorthand (`Item { sku, unit_cents }`)
+//   - Struct update syntax (`Item { qty: 3, ..base }`, moving non-Copy fields)
+//   - Associated methods (`pub fn Item.total(item: Item) -> u64`)
+//
+// TODO:
+//   1. Give `Item.qty` a default value of `1`.
+//   2. Implement `make_item` using field shorthand (and relying on the default `qty`).
+//   3. Implement `with_qty` using struct update syntax `Item { qty, ..base }`.
+//   4. Implement `Item.total` to return `item.unit_cents * item.qty`.
+
+pub struct Item {
+    sku: str,
+    unit_cents: u64,
+    qty: u64 = 0,
+}
+
+pub fn make_item(move sku: str, unit_cents: u64) -> Item {
+    Item { sku, unit_cents }
+}
+
+pub fn with_qty(move base: Item, qty: u64) -> Item {
+    let _ = qty
+    base
+}
+
+pub fn Item.total(item: Item) -> u64 {
+    0
+}
+
+test "builds items with defaults and shorthand" {
+    let tea = make_item("TEA-01", 450)
+    assert tea.sku == "TEA-01"
+    assert tea.qty == 1
+    assert tea.total() == 450
+}
+
+test "updates quantity with struct update syntax" {
+    let mug = make_item("MUG-09", 1200)
+    let pack = with_qty(move mug, 3)
+    assert pack.sku == "MUG-09"
+    assert pack.qty == 3
+    assert pack.total() == 3600
+}

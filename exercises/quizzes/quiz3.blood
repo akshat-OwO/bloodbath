@@ -1,0 +1,127 @@
+namespace lesson
+
+// Quiz 3 — Final Capstone: Framed JSON Telemetry Pipeline.
+//
+// Wire together everything from the curriculum:
+//   1. Binary framing with `std.bytes.Writer` & `std.bytes.Reader`:
+//        [ u16_be FRAME_VERSION ][ u32_be payload_len ][ UTF-8 JSON bytes ]
+//   2. Typed failures: `decode_frame` must reject truncated headers, wrong
+//      versions, wrong/trailing lengths, invalid UTF-8, or bad JSON with
+//      `fails { std.Malformed }`.
+//   3. `@derive(std.Json, std.Eq)` serialization via `std.json.encode` /
+//      `std.json.decode<TelemetryPacket>`.
+//   4. Deterministic structured concurrency (`needs { std.tasks.Tasks }`):
+//      `process_batch` decodes every frame concurrently inside a `scope { ... }`
+//      using `fork { ... }` and `Task.join_ok(move t)`, counting valid frames,
+//      malformed frames, and the sum of valid readings.
+//   5. Seeded `std.Tape` property test verifying exact encode/decode roundtrips!
+
+pub const FRAME_VERSION: u16 = 1
+
+@derive(std.Json, std.Eq)
+pub struct TelemetryPacket {
+    sensor_id: u64,
+    tag: str,
+    reading: i64,
+}
+
+@derive(Copy, std.Eq)
+pub struct BatchSummary {
+    valid: u64,
+    malformed: u64,
+    reading_sum: i64,
+}
+
+// TODO: Encode `pkt` to JSON (`std.json.encode(pkt)`), then write:
+//   - `FRAME_VERSION` as `u16_be`
+//   - payload byte length as `u32_be`
+//   - payload bytes
+// using `std.bytes.Writer` and return `w.into_vec()`.
+pub fn encode_frame(pkt: TelemetryPacket) -> Vec<u8> {
+    let _ = pkt.sensor_id
+    Vec.new<u8>()
+}
+
+// TODO: Parse `[u16_be version][u32_be len][payload]` using `std.bytes.Reader`.
+// Fail with `std.Malformed { at: ... }` on truncated input, version != FRAME_VERSION,
+// remaining bytes != declared length, invalid UTF-8 (`std.bytes.to_str(payload)?`),
+// or invalid JSON (`std.json.decode<TelemetryPacket>(text)?`).
+pub fn decode_frame(frame: [u8]) -> TelemetryPacket fails { std.Malformed } {
+    let _ = frame.len()
+    fail std.Malformed { at: 0 }
+}
+
+priv fn decode_outcome(frame: [u8]) -> Option<i64> {
+    try {
+        let pkt = decode_frame(frame)?
+        .Some(pkt.reading)
+    } catch {
+        std.Malformed { .. } => .None,
+    }
+}
+
+// TODO: Inside a `scope { ... }`, fork one task per frame index calling
+// `decode_outcome(frames[idx])`, store the linear `Task<Option<i64>, std.tasks.NoError>`
+// handles in a `Vec`, join them all with `std.tasks.Task.join_ok(move t)`, and
+// aggregate `BatchSummary { valid, malformed, reading_sum }`.
+pub fn process_batch(frames: Vec<Vec<u8>>) -> BatchSummary needs { std.tasks.Tasks } {
+    let _ = frames.len()
+    BatchSummary { valid: 0, malformed: 0, reading_sum: 0 }
+}
+
+test "framed json roundtrip holds across tape inputs" (seed: u64, mut t: std.Tape) {
+    let _ = seed
+    let sensor_id = t.uint_span(1, 10_000)
+    let reading = t.int_span(-5000, 5000)
+    let tag = t.ascii(16)
+    let pkt = TelemetryPacket { sensor_id, tag, reading }
+    let encoded = encode_frame(pkt)
+    let decoded = decode_frame(encoded)?
+    assert decoded == pkt
+}
+
+test "rejects malformed frames cleanly" {
+    let short_frame: Vec<u8> = [0, 1, 0]
+    let bad_short = try {
+        let _ = decode_frame(short_frame)?
+        false
+    } catch {
+        std.Malformed { .. } => true,
+    }
+    assert bad_short
+
+    let bad_ver = encode_frame(TelemetryPacket { sensor_id: 7, tag: "ok", reading: 1 })
+    if bad_ver.len() >= 2 {
+        bad_ver[1] = 2u8
+    }
+    let rejected_ver = try {
+        let _ = decode_frame(bad_ver)?
+        false
+    } catch {
+        std.Malformed { .. } => true,
+    }
+    assert rejected_ver
+
+    let valid_encoded = encode_frame(TelemetryPacket { sensor_id: 7, tag: "ok", reading: 1 })
+    valid_encoded.push(0)
+    let rejected_trailing = try {
+        let _ = decode_frame(valid_encoded)?
+        false
+    } catch {
+        std.Malformed { .. } => true,
+    }
+    assert rejected_trailing
+}
+
+test "processes mixed valid and malformed frames concurrently" {
+    provide { std.tasks.Tasks.Deterministic } {
+        let frames = Vec.new<Vec<u8>>()
+        frames.push(encode_frame(TelemetryPacket { sensor_id: 1, tag: "temp", reading: 22 }))
+        let corrupt: Vec<u8> = [0, 1, 0, 0, 0, 5, 1, 2]
+        frames.push(move corrupt)
+        frames.push(encode_frame(TelemetryPacket { sensor_id: 2, tag: "delta", reading: -7 }))
+        frames.push(encode_frame(TelemetryPacket { sensor_id: 3, tag: "press", reading: 100 }))
+        let summary = process_batch(frames)
+        assert summary == BatchSummary { valid: 3, malformed: 1, reading_sum: 115 }
+    }
+}

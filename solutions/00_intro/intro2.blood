@@ -1,0 +1,13 @@
+namespace lesson
+
+// Return a friendly greeting for `name`.
+pub fn greet(name: str) -> str {
+    let parts: Vec<str> = ["Hello", name.clone()]
+    let joined = std.text.join(parts, ", ")
+    "${joined}!"
+}
+
+test "greets the learner by name" {
+    assert greet("Blood") == "Hello, Blood!"
+    assert greet("world") == "Hello, world!"
+}

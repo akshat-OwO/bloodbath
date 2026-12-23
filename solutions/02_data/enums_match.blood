@@ -1,0 +1,31 @@
+namespace lesson
+
+pub enum TicketStatus {
+    Open,
+    Snoozed(u64),
+    Closed { reason: str, code: u64 },
+}
+
+pub fn describe_ticket(status: TicketStatus) -> str {
+    match status {
+        .Open => "open",
+        .Snoozed(hours) => "snoozed ${hours}h",
+        .Closed { reason, code } => "closed(${code}): ${reason}",
+    }
+}
+
+pub fn is_active(status: TicketStatus) -> bool {
+    status is .Open | .Snoozed(_)
+}
+
+test "describes every ticket status variant" {
+    assert describe_ticket(.Open) == "open"
+    assert describe_ticket(.Snoozed(4)) == "snoozed 4h"
+    assert describe_ticket(.Closed { reason: "fixed", code: 200 }) == "closed(200): fixed"
+}
+
+test "detects active statuses with is pattern" {
+    assert is_active(.Open)
+    assert is_active(.Snoozed(2))
+    assert !is_active(.Closed { reason: "duplicate", code: 409 })
+}

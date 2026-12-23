@@ -1,0 +1,28 @@
+namespace lesson
+
+// Exercise: Real CLI entrypoint with `provide { std.sys.Host }`
+//
+// In a runnable Blood program, `pub fn main() -> u8` is the root that provides
+// `std.sys.Host` (wiring real `Fs`, `Stdio`, `Env`, `Clock`, and `Process`).
+//
+// Update `main` so it writes `"bloodbath ready: 3 items\n"` to standard output
+// via `std.sys.Stdio.write_out` and exits with code `0`.
+
+pub fn format_banner(count: u64) -> str {
+    "bloodbath ready: ${count} items\n"
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        // TODO: format banner for 3 items (instead of 0) and write it to `std.sys.Stdio.write_out`.
+        let msg = format_banner(0)
+        let buf = std.bytes.Bytes.with_capacity(msg.len())
+        buf.push_str(msg)
+        try {
+            std.sys.Stdio.write_out(buf.view_of())?
+            0
+        } catch {
+            std.sys.IoError { .. } => 1,
+        }
+    }
+}

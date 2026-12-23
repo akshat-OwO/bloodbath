@@ -1,0 +1,184 @@
+namespace bloodbath
+
+@derive(std.Json)
+pub struct ProgressState {
+    version: u64 = 1,
+    current: str = "",
+    done: Vec<str>,
+    hint_level: Map<str, u64>,
+}
+
+pub fn state_path(root: str) -> str {
+    std.path.join(std.path.join(root, ".bloodbath"), "state.json")
+}
+
+pub fn orig_root(root: str) -> str {
+    std.path.join(std.path.join(root, ".bloodbath"), "orig")
+}
+
+pub fn backups_root(root: str) -> str {
+    std.path.join(std.path.join(root, ".bloodbath"), "backups")
+}
+
+pub fn empty_state(m: Manifest) -> ProgressState {
+    let first = if m.exercises.len() > 0 { m.exercises[0].id.clone() } else { "" }
+    ProgressState {
+        version: 1,
+        current: first,
+        done: Vec.new<str>(),
+        hint_level: Map.new<str, u64>(),
+    }
+}
+
+pub fn load_state(root: str, m: Manifest) -> ProgressState needs { std.sys.Fs } {
+    let path = state_path(root)
+    let raw = try { std.sys.Fs.read_text(path)? } catch {
+        std.sys.IoError { .. } => return empty_state(m),
+        std.Malformed { .. } => return empty_state(m),
+    }
+    let st = try { std.json.decode<ProgressState>(raw)? } catch {
+        std.json.Bad { .. } => return empty_state(m),
+    }
+    // Ensure `current` points to a valid exercise id.
+    if st.current.is_empty() || find_exercise_index(m, st.current).is_none() {
+        st.current = next_pending_id(m, st)
+    }
+    st
+}
+
+pub fn save_state(root: str, st: ProgressState) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let dir = std.path.join(root, ".bloodbath")
+    std.sys.Fs.make_dir_all(dir)?
+    let encoded = std.json.encode(st)
+    std.sys.write_text(state_path(root), encoded)?
+}
+
+pub fn save_state_warn(root: str, st: ProgressState) needs { std.sys.Fs, std.sys.Stdio } {
+    try {
+        save_state(root, st)?
+    } catch {
+        std.sys.IoError { path, .. } => std.sys.Stdio.eprintln("warning: failed to save state to ${path}"),
+    }
+}
+
+pub fn is_done(st: ProgressState, id: str) -> bool {
+    for d in st.done {
+        if d == id { return true }
+    }
+    false
+}
+
+pub fn mark_done(mut st: ProgressState, id: str) {
+    if !is_done(st, id) {
+        st.done.push(id.clone())
+    }
+}
+
+pub fn unmark_done(mut st: ProgressState, id: str) {
+    let kept = Vec.new<str>()
+    for d in st.done {
+        if d != id {
+            kept.push(d.clone())
+        }
+    }
+    st.done = kept
+}
+
+pub fn done_count(m: Manifest, st: ProgressState) -> u64 {
+    let n: u64 = 0
+    for ex in m.exercises {
+        if is_done(st, ex.id) {
+            n = n + 1
+        }
+    }
+    n
+}
+
+pub fn next_pending_id(m: Manifest, st: ProgressState) -> str {
+    for ex in m.exercises {
+        if !is_done(st, ex.id) {
+            return ex.id.clone()
+        }
+    }
+    if m.exercises.len() > 0 {
+        m.exercises[m.exercises.len() - 1].id.clone()
+    } else {
+        ""
+    }
+}
+
+pub fn next_after(m: Manifest, st: ProgressState, current_id: str) -> Option<str> {
+    let start_idx: u64 = match find_exercise_index(m, current_id) {
+        .Some(i) => i + 1,
+        .None => 0,
+    }
+    let i: u64 = start_idx
+    while i < m.exercises.len() {
+        if !is_done(st, m.exercises[i].id) {
+            return .Some(m.exercises[i].id.clone())
+        }
+        i = i + 1
+    }
+    let j: u64 = 0
+    while j < start_idx && j < m.exercises.len() {
+        if !is_done(st, m.exercises[j].id) {
+            return .Some(m.exercises[j].id.clone())
+        }
+        j = j + 1
+    }
+    .None
+}
+
+pub fn next_hint_count(mut st: ProgressState, id: str, total_hints: u64) -> u64 {
+    let cur: u64 = match st.hint_level.lookup(id) {
+        .Some(v) => v,
+        .None => 0,
+    }
+    let next = if cur < total_hints { cur + 1 } else { total_hints }
+    st.hint_level.insert(id.clone(), next)
+    next
+}
+
+/// Snapshot pristine starters once into `.bloodbath/orig/` so `reset` works without git.
+pub fn ensure_orig_snapshots(root: str, m: Manifest) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    for ex in m.exercises {
+        let orig = std.path.join(orig_root(root), ex.path)
+        let already = std.sys.Fs.exists(orig) ?? false
+        if !already {
+            let src_path = std.path.join(root, ex.path)
+            if std.sys.Fs.exists(src_path) ?? false {
+                let parent = try { std.path.parent(orig)? } catch { std.NotFound => orig_root(root) }
+                std.sys.Fs.make_dir_all(parent)?
+                let text = std.sys.Fs.read_text(src_path)?
+                std.sys.write_text(orig, text)?
+            }
+        }
+    }
+}
+
+pub fn reset_exercise(root: str, ex: Exercise, mut st: ProgressState) -> bool needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let orig = std.path.join(orig_root(root), ex.path)
+    if !(std.sys.Fs.exists(orig) ?? false) {
+        return false
+    }
+    let pristine = std.sys.Fs.read_text(orig)?
+    let dst = std.path.join(root, ex.path)
+    if std.sys.Fs.exists(dst) ?? false {
+        let cur_text = std.sys.Fs.read_text(dst)?
+        if cur_text != pristine {
+            let bdir = backups_root(root)
+            std.sys.Fs.make_dir_all(bdir)?
+            let backup = std.path.join(bdir, "${ex.id}.blood.bak")
+            let n: u64 = 1
+            while std.sys.Fs.exists(backup) ?? false {
+                backup = std.path.join(bdir, "${ex.id}.blood.${n}.bak")
+                n = n + 1
+            }
+            std.sys.write_text(backup, cur_text)?
+        }
+    }
+    std.sys.write_text(dst, pristine)?
+    unmark_done(mut st, ex.id)
+    st.hint_level.remove(ex.id)
+    true
+}

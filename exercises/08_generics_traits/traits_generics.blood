@@ -1,0 +1,74 @@
+namespace lesson
+
+// Exercise: Custom traits, `impl` blocks, and generic trait bounds
+//
+// In Blood, traits declare shared behavior using `Self` for the implementing
+// type (note: `self` is reserved for refinement types, so use a parameter name
+// like `x: Self`). Call trait methods via `Trait.method(x)` inside generic
+// functions bounded by `<T: Trait>`.
+//
+// TODO:
+// 1. Implement `Score` for `Bounty` (`points` should return `b.coins * 10`).
+// 2. Add the missing `: Score` bounds to `total_points` and `higher_score`.
+//
+// See `blood guide language`.
+
+pub trait Score {
+    fn points(x: Self) -> u64
+}
+
+@derive(Copy)
+pub struct Quest {
+    xp: u64,
+    bonus: u64,
+}
+
+@derive(Copy)
+pub struct Bounty {
+    coins: u64,
+}
+
+impl Score for Quest {
+    fn points(q: Quest) -> u64 {
+        q.xp + q.bonus
+    }
+}
+
+// TODO: Add `impl Score for Bounty` here (each coin is worth 10 points).
+
+// TODO: Constrain `T` with `Score`.
+pub fn total_points<T>(items: [T]) -> u64 {
+    let sum: u64 = 0
+    for item in items {
+        sum = sum + Score.points(item)
+    }
+    sum
+}
+
+// TODO: Constrain `A` and `B` with `Score`.
+pub fn higher_score<A, B>(a: A, b: B) -> u64 {
+    let pa = Score.points(a)
+    let pb = Score.points(b)
+    if pa >= pb { pa } else { pb }
+}
+
+test "sums points across a slice of Quests" {
+    let quests = Vec.new<Quest>()
+    quests.push(Quest { xp: 100, bonus: 25 })
+    quests.push(Quest { xp: 50, bonus: 10 })
+    assert total_points(quests) == 185
+}
+
+test "sums points across a slice of Bounties" {
+    let bounties = Vec.new<Bounty>()
+    bounties.push(Bounty { coins: 4 })
+    bounties.push(Bounty { coins: 9 })
+    assert total_points(bounties) == 130
+}
+
+test "picks higher score across two different Score types" {
+    let q = Quest { xp: 80, bonus: 15 }
+    let b = Bounty { coins: 12 }
+    assert higher_score(q, b) == 120
+    assert higher_score(Quest { xp: 200, bonus: 0 }, b) == 200
+}

@@ -1,0 +1,61 @@
+namespace lesson
+
+// Exercise: Zero-copy scanning with `std.bytes` and `view str`
+//
+// Scan byte slices without allocating intermediate strings or Vecs:
+// - `std.bytes.next_line(src, mut at)` returns the exclusive end of the line
+//   (stripping `\n` and an optional `\r`) and advances `at` past the newline.
+// - `std.bytes.find_byte(buf, from, to, needle)` returns the absolute byte
+//   offset of `needle` in `[from, to)`, or `to` if not found.
+// - `std.bytes.trim_ascii(slice)` returns a borrowed `[u8]` view.
+// - Annotating slice locals as `: view str` (and returning `Option<view str>`)
+//   borrows straight from the input without copying.
+//
+// See `blood guide bytes` and `blood guide ownership`.
+
+// TODO: Walk `src` line by line with `std.bytes.next_line(src, mut at)`,
+// trim ASCII whitespace with `std.bytes.trim_ascii`, and count non-empty lines.
+pub fn count_non_empty_lines(src: [u8]) -> u64 {
+    0
+}
+
+// TODO: Find `:` (ASCII 58u8) in `line` using `std.bytes.find_byte`.
+// If missing, return `.None`. Otherwise skip leading spaces (`32u8`) after `:`
+// and return a zero-copy `view str` slice of the remainder.
+pub fn header_value(line: str) -> Option<view str> {
+    .None
+}
+
+// TODO: Scan `doc` line by line with `std.bytes.next_line(doc, mut at)`.
+// On each line, split at `:` with `std.bytes.find_byte`, bind `let key: view str`
+// to the slice before `:`, and when `key == wanted_key`, skip leading spaces
+// after `:` and return `.Some(doc[val_start..end])`.
+pub fn find_header(doc: str, wanted_key: str) -> Option<view str> {
+    .None
+}
+
+test "counts non-empty lines across LF and CRLF" {
+    let text = "alpha\n\n  \r\nbeta\r\n   gamma  \n"
+    assert count_non_empty_lines(text) == 3
+    assert count_non_empty_lines("") == 0
+    assert count_non_empty_lines("   \r\n\t\n") == 0
+}
+
+test "extracts header value as a zero-copy view" {
+    let v1: Option<view str> = header_value("Content-Type:   application/json")
+    assert v1 == .Some("application/json")
+    let v2: Option<view str> = header_value("X-Empty:")
+    assert v2 == .Some("")
+    let v3: Option<view str> = header_value("no-colon-here")
+    assert v3 == .None
+}
+
+test "finds matching header across multi-line block" {
+    let headers = "Host: example.org\r\nX-Trace:   abc-123\r\nAccept: */*\r\n"
+    let trace: Option<view str> = find_header(headers, "X-Trace")
+    assert trace == .Some("abc-123")
+    let accept: Option<view str> = find_header(headers, "Accept")
+    assert accept == .Some("*/*")
+    let missing: Option<view str> = find_header(headers, "Authorization")
+    assert missing == .None
+}

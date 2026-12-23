@@ -1,0 +1,18 @@
+namespace lesson
+
+// Welcome to bloodbath!
+//
+// Every exercise file starts with `namespace lesson` and includes one or more
+// `test "..."` blocks that verify your code using `assert`.
+//
+// This first exercise already compiles and passes its test so you can see how
+// bloodbath works. Try changing the message or saving the file to watch it
+// re-run, then press `n` in bloodbath to advance to `intro2`.
+
+pub fn welcome(name: str) -> str {
+    "Welcome to ${name}!"
+}
+
+test "welcomes you to bloodbath" {
+    assert welcome("bloodbath") == "Welcome to bloodbath!"
+}

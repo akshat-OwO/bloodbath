@@ -1,0 +1,54 @@
+namespace lesson
+
+// List comprehensions build a new `Vec` concisely:
+//   `[expr for x in xs if cond]`
+//
+// Blood closures are second-class (written inline at call sites):
+//   `xs.filter { x => x.score >= min_score }`
+//   `xs.sort_by { a, b => b.score.cmp(a.score) }`
+//
+// TODO:
+//   1. Implement `passing_names` with a list comprehension that returns the
+//      cloned `.name` of every entry with `entry.score >= min_score`.
+//   2. Implement `top_entries` using `.filter { ... }` (keeping entries with
+//      `e.score >= min_score`) and `.sort_by { a, b => ... }` (descending by
+//      `score`, breaking ties alphabetically by `name`).
+
+@derive(std.Eq)
+pub struct Entry {
+    name: str,
+    score: u64,
+}
+
+pub fn passing_names(entries: Vec<Entry>, min_score: u64) -> Vec<str> {
+    let _ = entries
+    let _ = min_score
+    Vec.new<str>()
+}
+
+pub fn top_entries(entries: Vec<Entry>, min_score: u64) -> Vec<Entry> {
+    let _ = entries
+    let _ = min_score
+    Vec.new<Entry>()
+}
+
+test "transforms and filters with list comprehension" {
+    let board: Vec<Entry> = [
+        Entry { name: "ada", score: 92 },
+        Entry { name: "lin", score: 65 },
+        Entry { name: "kai", score: 88 },
+    ]
+    assert passing_names(board, 80) == ["ada", "kai"]
+}
+
+test "filters and sorts records with inline closures" {
+    let board: Vec<Entry> = [
+        Entry { name: "zoe", score: 80 },
+        Entry { name: "ada", score: 95 },
+        Entry { name: "ben", score: 50 },
+        Entry { name: "amy", score: 80 },
+    ]
+    let ranked = top_entries(board, 70)
+    let names = [e.name.clone() for e in ranked]
+    assert names == ["ada", "amy", "zoe"]
+}

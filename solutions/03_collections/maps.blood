@@ -1,0 +1,34 @@
+namespace lesson
+
+pub fn word_counts(words: Vec<str>) -> Map<str, u64> {
+    let counts = Map.new<str, u64>()
+    for w in words {
+        let cur: u64 = if counts.get_view(w) is .Some(n) { n.to_owned() } else { 0 }
+        counts.insert(w.clone(), cur + 1)
+    }
+    counts
+}
+
+pub fn drop_preserving_order(mut counts: Map<str, u64>, key: str) -> Option<u64> {
+    counts.shift_remove(key)
+}
+
+test "counts word frequencies in a map" {
+    let words: Vec<str> = ["red", "blue", "red", "green", "blue", "red"]
+    let counts = word_counts(words)
+    assert counts.len() == 3
+    assert counts.lookup("red") == .Some(3)
+    assert counts.lookup("blue") == .Some(2)
+    assert counts.lookup("green") == .Some(1)
+    assert counts.get_view("yellow").is_none()
+}
+
+test "removes entry while preserving insertion order" {
+    let words: Vec<str> = ["alpha", "beta", "gamma", "delta"]
+    let counts = word_counts(words)
+    let removed = drop_preserving_order(mut counts, "beta")
+    assert removed == .Some(1)
+    assert counts.len() == 3
+    let remaining = [k.clone() for k in counts.keys_view()]
+    assert remaining == ["alpha", "gamma", "delta"]
+}

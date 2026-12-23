@@ -1,0 +1,29 @@
+namespace lesson
+
+// Exercise: Catch a boundary bug with tests
+//
+// `bulk_total` applies a percentage discount whenever `qty >= min_qty`.
+// The starter test below only checks an order strictly below the threshold
+// (`qty = 3`) and strictly above it (`qty = 20`) — so an off-by-one bug
+// (`qty > min_qty` instead of `qty >= min_qty`) slips right past it!
+//
+// IMPORTANT: Keep `bulk_total` intact — do NOT edit the implementation.
+// TODO: Add boundary test assertions (for `qty == min_qty`) so the test suite
+// fails if `>=` is mutated to `>`.
+//
+// See `blood guide testing`.
+
+pub fn bulk_total(unit_cents: u64, qty: u64, min_qty: u64, discount_pct: u64) -> u64 requires discount_pct <= 100 {
+    let subtotal = unit_cents * qty
+    if qty >= min_qty {
+        return subtotal - (subtotal * discount_pct) / 100
+    }
+    subtotal
+}
+
+test "applies bulk discount above threshold" {
+    // Below threshold: no discount (3 * 100 = 300).
+    assert bulk_total(100, 3, 10, 20) == 300
+    // Strictly above threshold: 20% off (20 * 100 = 2000 -> 1600).
+    assert bulk_total(100, 20, 10, 20) == 1600
+}

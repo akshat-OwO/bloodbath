@@ -1,0 +1,65 @@
+namespace lesson
+
+// Exercise: Recovering with `try/catch`, `|` arms, `_ => ?`, and `??`
+//
+// Complete both functions below:
+// 1. `limit_with_fallback(key, fallback)`: use `??` to return `fallback`
+//    whenever `fetch_limit(key)` fails.
+// 2. `resolve_limit(key, fallback)`: use `try { ... } catch { ... }` to catch
+//    BOTH `LookupError.Missing` and `LookupError.Expired` in one `|` arm and
+//    return `fallback`, while re-throwing `LookupError.Corrupt` with `_ => ?`.
+
+pub enum LookupError {
+    Missing { key: str },
+    Expired { key: str },
+    Corrupt { detail: str },
+}
+
+pub fn fetch_limit(key: str) -> u64 fails { LookupError } {
+    if key == "burst" {
+        return 250
+    }
+    if key == "stale" {
+        fail .Expired { key: key.clone() }
+    }
+    if key == "broken" {
+        fail .Corrupt { detail: "bad checksum" }
+    }
+    fail .Missing { key: key.clone() }
+}
+
+pub fn limit_with_fallback(key: str, fallback: u64) -> u64 {
+    // TODO: call `fetch_limit(key)` and default to `fallback` using `??`.
+    let _ = key
+    let _ = fallback
+    0
+}
+
+pub fn resolve_limit(key: str, fallback: u64) -> u64 fails { LookupError } {
+    // TODO: catch `LookupError.Missing { .. } | LookupError.Expired { .. }` -> `fallback`
+    // and forward any remaining error via `_ => ?`.
+    let _ = fallback
+    fetch_limit(key)?
+}
+
+test "uses double question fallback on failure" {
+    assert limit_with_fallback("burst", 100) == 250
+    assert limit_with_fallback("unknown", 100) == 100
+    assert limit_with_fallback("stale", 100) == 100
+    assert limit_with_fallback("broken", 100) == 100
+}
+
+test "catches missing or expired and rethrows corrupt" {
+    assert resolve_limit("burst", 50)? == 250
+    assert resolve_limit("missing_key", 50)? == 50
+    assert resolve_limit("stale", 50)? == 50
+
+    let corrupt_msg = try {
+        let _ = resolve_limit("broken", 50)?
+        "unexpected"
+    } catch {
+        LookupError.Corrupt { detail } => detail,
+        LookupError.Missing { .. } | LookupError.Expired { .. } => "wrong",
+    }
+    assert corrupt_msg == "bad checksum"
+}

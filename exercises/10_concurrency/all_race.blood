@@ -1,0 +1,71 @@
+namespace lesson
+
+// Structured fan-out with `all { ... }` and typed failures.
+//
+// `let (a, b) = all { expr1, expr2 }` runs both branches concurrently inside an
+// implicit scope. If either branch fails via `?`, the sibling is cancelled and
+// joined before the typed failure propagates out of the enclosing function.
+//
+// Complete `load_profile` using `all { ... }` and `load_profile_result` to
+// convert the fallible pipeline into a deterministic `Result<Profile, FetchError>`.
+
+@derive(Copy, std.Eq)
+pub enum FetchError {
+    MissingUser { id: u64 },
+    Suspended { id: u64 },
+}
+
+@derive(Copy, std.Eq)
+pub struct Profile {
+    score: u64,
+    tier: u64,
+}
+
+pub fn fetch_score(user_id: u64) -> u64 fails { FetchError } {
+    if user_id == 0 {
+        fail FetchError.MissingUser { id: user_id }
+    }
+    user_id * 10
+}
+
+pub fn fetch_tier(user_id: u64) -> u64 fails { FetchError } {
+    if user_id == 99 {
+        fail FetchError.Suspended { id: user_id }
+    }
+    if user_id >= 10 { 3 } else { 1 }
+}
+
+// TODO: Run `fetch_score(user_id)?` and `fetch_tier(user_id)?` concurrently
+// with `all { ... }` and return `Profile { score, tier }`.
+pub fn load_profile(user_id: u64) -> Profile needs { std.tasks.Tasks } fails { FetchError } {
+    let score = fetch_score(user_id)?
+    Profile { score, tier: 0 }
+}
+
+// TODO: Call `load_profile(user_id)?` inside `try { ... } catch { ... }`
+// so failures become `.Err(e)` instead of falling back to a dummy profile.
+pub fn load_profile_result(user_id: u64) -> Result<Profile, FetchError> needs { std.tasks.Tasks } {
+    try {
+        .Ok(load_profile(user_id)?)
+    } catch {
+        FetchError.MissingUser { .. } => .Ok(Profile { score: 0, tier: 0 }),
+        FetchError.Suspended { .. } => .Ok(Profile { score: 0, tier: 0 }),
+    }
+}
+
+test "combines score and tier concurrently with all" {
+    provide { std.tasks.Tasks.Deterministic } {
+        let p = load_profile(12)?
+        assert p == Profile { score: 120, tier: 3 }
+        let q = load_profile(4)?
+        assert q == Profile { score: 40, tier: 1 }
+    }
+}
+
+test "propagates typed failures from either all branch" {
+    provide { std.tasks.Tasks.Deterministic } {
+        assert load_profile_result(0) == .Err(FetchError.MissingUser { id: 0 })
+        assert load_profile_result(99) == .Err(FetchError.Suspended { id: 99 })
+        assert load_profile_result(7) == .Ok(Profile { score: 70, tier: 1 })
+    }
+}

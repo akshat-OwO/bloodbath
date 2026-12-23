@@ -1,0 +1,89 @@
+namespace bloodbath
+
+@derive(std.Json, std.Eq)
+pub struct MutantSpec {
+    target: str,
+    replacement: str,
+    description: str,
+}
+
+@derive(std.Json, std.Eq)
+pub struct Exercise {
+    id: str,
+    chapter: str,
+    chapter_title: str,
+    title: str,
+    path: str,
+    solution: str,
+    mode: str = "test",
+    goal: str,
+    guide: str = "overview",
+    tests: Vec<str>,
+    seeds: str = "",
+    expected_stdout: str = "",
+    hints: Vec<str>,
+    takeaway: str = "",
+    expected_fail_stage: str = "test",
+    expected_fail_contains: str = "",
+    mutant: Option<MutantSpec> = .None,
+}
+
+@derive(std.Json)
+pub struct Manifest {
+    format_version: u64 = 1,
+    blood_version: str = "0.0.19",
+    exercises: Vec<Exercise>,
+}
+
+pub enum ManifestError {
+    BadFormat { msg: str },
+}
+
+pub fn load_manifest(path: str) -> Manifest needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad, ManifestError } {
+    let raw = std.sys.Fs.read_text(path)?
+    let m: Manifest = std.json.decode<Manifest>(raw)?
+    validate_manifest(m)?
+    m
+}
+
+pub fn validate_manifest(m: Manifest) fails { ManifestError } {
+    if m.format_version != 1 {
+        fail ManifestError.BadFormat { msg: "unsupported exercises.json format_version" }
+    }
+    let seen = Set.new<str>()
+    for ex in m.exercises {
+        if ex.id.is_empty() {
+            fail ManifestError.BadFormat { msg: "exercise id cannot be empty" }
+        }
+        if seen.contains(ex.id) {
+            fail ManifestError.BadFormat { msg: "duplicate exercise id: ${ex.id}" }
+        }
+        seen.insert(ex.id.clone())
+        if ex.mode == "write_tests" && ex.mutant.is_none() {
+            fail ManifestError.BadFormat { msg: "write_tests exercise `${ex.id}` requires a mutant spec" }
+        }
+    }
+}
+
+pub fn find_exercise_index(m: Manifest, id: str) -> Option<u64> {
+    let i: u64 = 0
+    while i < m.exercises.len() {
+        if m.exercises[i].id == id {
+            return .Some(i)
+        }
+        i = i + 1
+    }
+    .None
+}
+
+pub fn chapter_ids(m: Manifest) -> Vec<str> {
+    let out = Vec.new<str>()
+    let seen = Set.new<str>()
+    for ex in m.exercises {
+        if !seen.contains(ex.chapter) {
+            seen.insert(ex.chapter.clone())
+            out.push(ex.chapter.clone())
+        }
+    }
+    out
+}

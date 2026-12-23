@@ -1,0 +1,64 @@
+namespace lesson
+
+// Scoped tasks & linear `Task<T, E>` handles.
+//
+// In Blood, every `fork { ... }` inside a `scope { ... }` returns a linear
+// `std.tasks.Task<T, E>` handle. You cannot silently drop a running task:
+// the compiler enforces that every handle is consumed via `Task.join_ok(move t)`,
+// `Task.join(move t)`, or `Task.cancel(move t)`.
+//
+// Fix `run_report` so it declares `needs { std.tasks.Tasks }` and consumes
+// BOTH linear task handles with `std.tasks.Task.join_ok(move ...)`.
+
+@derive(Copy, std.Eq)
+pub struct Report {
+    total: u64,
+    evens: u64,
+}
+
+pub fn sum_range(lo: u64, hi: u64) -> u64 {
+    let acc: u64 = 0
+    let i = lo
+    while i <= hi {
+        acc = acc + i
+        i = i + 1
+    }
+    acc
+}
+
+pub fn count_evens(lo: u64, hi: u64) -> u64 {
+    let count: u64 = 0
+    let i = lo
+    while i <= hi {
+        if i % 2 == 0 {
+            count = count + 1
+        }
+        i = i + 1
+    }
+    count
+}
+
+// TODO: Join `t_evens` with `std.tasks.Task.join_ok(move t_evens)` so the
+// linear task handle is consumed and `Report.evens` holds the real count.
+pub fn run_report(lo: u64, hi: u64) -> Report needs { std.tasks.Tasks } {
+    scope {
+        let t_sum = fork { sum_range(lo, hi) }
+        let t_evens = fork { count_evens(lo, hi) }
+        let total = std.tasks.Task.join_ok(move t_sum)
+        Report { total, evens: 0 }
+    }
+}
+
+test "computes report across scoped tasks" {
+    provide { std.tasks.Tasks.Deterministic } {
+        let r = run_report(1, 10)
+        assert r == Report { total: 55, evens: 5 }
+    }
+}
+
+test "handles single element range deterministically" {
+    provide { std.tasks.Tasks.Deterministic } {
+        let r = run_report(4, 4)
+        assert r == Report { total: 4, evens: 1 }
+    }
+}

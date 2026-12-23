@@ -1,0 +1,60 @@
+namespace lesson
+
+// Exercise: Isolated end-to-end testing with MemFs, Clock.Test, and Stdio.Capture
+//
+// Blood's effect layers let you test stateful I/O code deterministically with
+// zero disk writes or wall-clock flakiness:
+//   provide { std.sys.MemFs, std.sys.Clock.Test, std.sys.Stdio.Capture } { ... }
+//
+// - `std.sys.Clock.now()` reads the test clock; tests steer it with
+//   `std.sys.Clock.Test.advance(std.time.millis(n))`.
+// - `std.sys.Fs` (`exists`, `read_text`) and `std.sys.write_text` run inside
+//   `MemFs`.
+// - `std.sys.Stdio.write_out` writes to the capture buffer inspected via
+//   `std.sys.Stdio.Capture.stdout_text()?`.
+//
+// TODO: Implement `record_checkpoint`:
+// 1. Read the current timestamp `ts = std.sys.Clock.now()`.
+// 2. If `std.sys.Fs.exists(path)?` is true, read the existing text with
+//    `std.sys.Fs.read_text(path)?`; otherwise start with `""`.
+// 3. Append `"${ts}:${label}\n"` and write it back with `std.sys.write_text(path, updated)?`.
+// 4. Write `"saved ${label} @ ${ts}\n"` to `std.sys.Stdio.write_out(...)`.
+// 5. Return `ts`.
+//
+// See `blood guide testing`.
+
+pub fn record_checkpoint(
+    path: str,
+    label: str,
+) -> u64 needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    0
+}
+
+test "records checkpoint to MemFs and Stdio.Capture with Clock.Test" {
+    provide { std.sys.MemFs, std.sys.Clock.Test, std.sys.Stdio.Capture } {
+        std.sys.Fs.make_dir_all("/state")?
+        std.sys.Clock.Test.advance(std.time.millis(50))
+        let ts = record_checkpoint("/state/checkpoints.log", "boot")?
+        assert ts == 50_000_000
+        let file = std.sys.Fs.read_text("/state/checkpoints.log")?
+        assert file == "50000000:boot\n"
+        let out = std.sys.Stdio.Capture.stdout_text()?
+        assert out == "saved boot @ 50000000\n"
+    }
+}
+
+test "appends multiple checkpoints across clock advances" {
+    provide { std.sys.MemFs, std.sys.Clock.Test, std.sys.Stdio.Capture } {
+        std.sys.Clock.Test.advance(std.time.millis(10))
+        let t1 = record_checkpoint("/run.log", "init")?
+        std.sys.Clock.Test.advance(std.time.millis(25))
+        let t2 = record_checkpoint("/run.log", "ready")?
+        assert t1 == 10_000_000
+        assert t2 == 35_000_000
+
+        let file = std.sys.Fs.read_text("/run.log")?
+        assert file == "10000000:init\n35000000:ready\n"
+        let out = std.sys.Stdio.Capture.stdout_text()?
+        assert out == "saved init @ 10000000\nsaved ready @ 35000000\n"
+    }
+}

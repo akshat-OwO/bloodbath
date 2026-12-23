@@ -1,0 +1,65 @@
+namespace lesson
+
+// Exercise: Helper-chain `service_wiring` & wrapping middleware layers
+//
+// 1. Every helper in a call chain that invokes a service must declare `needs { Pricing }`.
+// 2. A wrapping/middleware layer (`layer DiscountPricing(pct: u64): Pricing needs { Pricing }`)
+//    delegates to an inner `Pricing` provider, so `provide` must include the base layer too!
+//
+// Fix the missing `needs { Pricing }` clauses on `line_total` and `cart_total`,
+// and wire `BasePricing` alongside `DiscountPricing(20)` in the second test.
+
+pub service Pricing {
+    fn unit_cents(sku: str) -> u64
+}
+
+pub layer BasePricing: Pricing {
+    fn unit_cents(sku: str) -> u64 {
+        if sku == "book" {
+            2000
+        } else if sku == "mug" {
+            1000
+        } else {
+            500
+        }
+    }
+}
+
+pub layer DiscountPricing(pct: u64): Pricing needs { Pricing } {
+    fn unit_cents(sku: str) -> u64 {
+        let base = Pricing.unit_cents(sku)
+        base - (base * pct) / 100
+    }
+}
+
+// BUG: missing `needs { Pricing }` across the helper chain (`service_wiring`).
+pub fn line_total(sku: str, qty: u64) -> u64 {
+    Pricing.unit_cents(sku) * qty
+}
+
+pub fn cart_total(skus: Vec<str>) -> u64 {
+    let total: u64 = 0
+    for sku in skus {
+        total = total + line_total(sku, 1)
+    }
+    total
+}
+
+test "computes cart total across helper chain" {
+    let items = Vec.new<str>()
+    items.push("book")
+    items.push("mug")
+    provide { BasePricing } {
+        assert cart_total(items) == 3000
+    }
+}
+
+test "stacks discount middleware over base pricing" {
+    let items = Vec.new<str>()
+    items.push("book")
+    items.push("mug")
+    // BUG: `DiscountPricing` needs an inner `Pricing` provider (`missing_provider`).
+    provide { DiscountPricing(20) } {
+        assert cart_total(items) == 2400
+    }
+}

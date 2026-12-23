@@ -1,0 +1,123 @@
+namespace bloodbath
+
+pub struct DevCheckOptions {
+    filter: str = "",
+    starters_only: bool = false,
+    solutions_only: bool = false,
+}
+
+priv fn details_joined(res: VerifyResult) -> str {
+    let b = std.bytes.Bytes.new()
+    b.push_str(res.summary)
+    for d in res.details {
+        b.push_str("\n")
+        b.push_str(d)
+    }
+    try { std.bytes.Bytes.into_str(move b)? } catch { std.Malformed { .. } => res.summary.clone() }
+}
+
+pub fn run_dev_check(
+    blood_bin: str,
+    root: str,
+    m: Manifest,
+    p: Palette,
+    opts: DevCheckOptions,
+) -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } {
+    println("${c_crimson(p, "bloodbath dev check")} · verifying curriculum (${m.exercises.len()} exercises)")
+    println("")
+
+    let checked: u64 = 0
+    let failures: u64 = 0
+
+    for ex in m.exercises {
+        if !opts.filter.is_empty() && !ex.id.contains(opts.filter) && !ex.chapter.contains(opts.filter) {
+            continue
+        }
+        checked = checked + 1
+
+        let ex_path = std.path.join(root, ex.path)
+        let sol_path = std.path.join(root, ex.solution)
+        let starter_opt = read_text_opt(ex_path)
+        if starter_opt.is_none() {
+            println("${c_crimson(p, "FAIL")} ${ex.id}: missing or unreadable exercise file ${ex.path}")
+            failures = failures + 1
+            continue
+        }
+        let sol_opt = read_text_opt(sol_path)
+        if sol_opt.is_none() {
+            println("${c_crimson(p, "FAIL")} ${ex.id}: missing or unreadable solution file ${ex.solution}")
+            failures = failures + 1
+            continue
+        }
+
+        // 1. Starter contract verification.
+        let starter_ok = true
+        if !opts.solutions_only {
+            let starter_text = starter_opt ?? ""
+            let res = verify_source(
+                blood_bin,
+                root,
+                ex,
+                starter_text,
+                ex.path,
+                VerifyOptions { require_lint: false, no_cache: true },
+            )
+            if ex.expected_fail_stage == "none" {
+                if !res.passed {
+                    println("${c_crimson(p, "FAIL")} ${ex.id} [starter]: expected starter to pass, got [${res.stage}] ${res.summary}")
+                    starter_ok = false
+                }
+            } else {
+                if res.passed {
+                    println("${c_crimson(p, "FAIL")} ${ex.id} [starter]: starter unexpectedly PASSED (expected fail at `${ex.expected_fail_stage}`)")
+                    starter_ok = false
+                } else if !ex.expected_fail_stage.is_empty() && res.stage != ex.expected_fail_stage {
+                    println("${c_crimson(p, "FAIL")} ${ex.id} [starter]: expected fail stage `${ex.expected_fail_stage}`, got `${res.stage}` (${res.summary})")
+                    starter_ok = false
+                } else if !ex.expected_fail_contains.is_empty() {
+                    let hay = details_joined(res)
+                    if !hay.contains(ex.expected_fail_contains) {
+                        println("${c_crimson(p, "FAIL")} ${ex.id} [starter]: expected output containing `${ex.expected_fail_contains}`, got:\n${hay}")
+                        starter_ok = false
+                    }
+                }
+            }
+        }
+
+        // 2. Solution verification (must pass check + test/run/mutant + strict `blood lint` with 0 warnings!).
+        let sol_ok = true
+        if !opts.starters_only {
+            let sol_text = sol_opt ?? ""
+            let res = verify_source(
+                blood_bin,
+                root,
+                ex,
+                sol_text,
+                ex.solution,
+                VerifyOptions { require_lint: true, no_cache: true },
+            )
+            if !res.passed {
+                println("${c_crimson(p, "FAIL")} ${ex.id} [solution]: failed at [${res.stage}] ${res.summary}")
+                for d in res.details {
+                    println("  ${d}")
+                }
+                sol_ok = false
+            }
+        }
+
+        if starter_ok && sol_ok {
+            println("${c_green(p, "PASS")} ${ex.chapter}/${ex.id}")
+        } else {
+            failures = failures + 1
+        }
+    }
+
+    println("")
+    if failures == 0 {
+        println(c_green(p, "All ${checked} checked exercise(s) verified cleanly (starters + lint-clean solutions)."))
+        0
+    } else {
+        println(c_crimson(p, "${failures} of ${checked} exercise(s) failed verification."))
+        1
+    }
+}

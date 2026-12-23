@@ -1,0 +1,75 @@
+namespace lesson
+
+// Exercise: Seeded property tests with `std.Tape`
+//
+// A test taking `(seed: u64, mut t: std.Tape)` runs repeatedly across a seed
+// range (here `--seeds 0:16`), drawing reproducible inputs from `t`:
+// - `t.int_span(lo, hi)` draws an `i64` in `[lo, hi]`.
+// - `t.uint_span(lo, hi)` draws a `u64` in `[lo, hi]`.
+// - `t.draw<u32>()` draws an arbitrary `u32`.
+//
+// ZigZag encoding maps signed integers to unsigned integers so small-magnitude
+// values stay small:
+//   0 -> 0, -1 -> 1, 1 -> 2, -2 -> 3, 2 -> 4, ...
+//
+// TODO:
+// 1. Fix `zigzag_encode` and `zigzag_decode` so negative integers round-trip
+//    cleanly across all 16 seeds.
+// 2. Implement `pack_pair` and `unpack_pair` to pack two `u32` values into one
+//    `u64` (high 32 bits = `hi`, low 32 bits = `lo`) and unpack them back.
+//
+// See `blood guide testing`.
+
+// TODO: Map n >= 0 to `n.to_u64() * 2` and n < 0 to `(-(n + 1)).to_u64() * 2 + 1`.
+pub fn zigzag_encode(n: i64) -> u64 {
+    if n >= 0 {
+        n.to_u64() * 2
+    } else {
+        0
+    }
+}
+
+// TODO: Reverse `zigzag_encode`: even `u` -> `(u / 2).to_i64()`,
+// odd `u` -> `-((u / 2).to_i64()) - 1`.
+pub fn zigzag_decode(u: u64) -> i64 {
+    (u / 2).to_i64()
+}
+
+// TODO: Pack `(hi, lo)` into `(hi.to_u64() << 32) | lo.to_u64()`.
+pub fn pack_pair(hi: u32, lo: u32) -> u64 {
+    let _ = (hi, lo)
+    0
+}
+
+// TODO: Unpack `packed` back into `(hi, lo)`.
+pub fn unpack_pair(packed: u64) -> (u32, u32) {
+    let _ = packed
+    (0u32, 0u32)
+}
+
+test "zigzag round-trips signed integers from tape" (seed: u64, mut t: std.Tape) {
+    let _ = seed
+    let i: u64 = 0
+    while i < 8 {
+        let n = t.int_span(-1_000_000, 1_000_000)
+        let enc = zigzag_encode(n)
+        assert (enc % 2 == 1) == (n < 0)
+        assert zigzag_decode(enc) == n
+        i = i + 1
+    }
+}
+
+test "pack_pair round-trips u32 pairs from tape" (seed: u64, mut t: std.Tape) {
+    let _ = seed
+    let hi = t.draw<u32>()
+    let lo = t.draw<u32>()
+    let packed = pack_pair(hi, lo)
+    let unpacked = unpack_pair(packed)
+    assert unpacked.0 == hi
+    assert unpacked.1 == lo
+
+    let small_hi = t.uint_span(0, 65535).to_u32()
+    let small_lo = t.uint_span(0, 65535).to_u32()
+    let small_unpacked = unpack_pair(pack_pair(small_hi, small_lo))
+    assert small_unpacked == (small_hi, small_lo)
+}

@@ -1,0 +1,222 @@
+namespace bloodbath
+
+priv fn file_signature(path: str) -> str needs { std.sys.Fs } {
+    read_text_opt(path) ?? ""
+}
+
+pub fn run_watch(
+    blood_bin: str,
+    root: str,
+    m: Manifest,
+    mut st: ProgressState,
+    p: Palette,
+    initial_id: str,
+) -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Tty, std.sys.Poll } {
+    if m.exercises.is_empty() {
+        println("No exercises found in exercises.json.")
+        return 1
+    }
+    if !initial_id.is_empty() {
+        if find_exercise_index(m, initial_id).is_none() {
+            println("Unknown exercise `${initial_id}`. Run `bloodbath list` to see available exercises.")
+            return 1
+        }
+        st.current = initial_id.clone()
+        save_state_warn(root, st)
+    }
+
+    let is_tty = std.sys.Stdio.is_tty(0)
+    if !is_tty {
+        let idx = find_exercise_index(m, st.current) ?? 0
+        let ex = m.exercises[idx].clone()
+        let res = verify_exercise_file(blood_bin, root, ex, VerifyOptions {})
+        if res.passed {
+            mark_done(mut st, ex.id)
+            save_state_warn(root, st)
+        }
+        render_exercise_screen(p, m, st, ex, res, false)
+        return if res.passed { 0 } else { 1 }
+    }
+
+    // Establish stdin polling BEFORE entering raw mode so a poll failure never traps the terminal.
+    let pl = try {
+        std.sys.Poll.open()?
+    } catch {
+        std.sys.IoError { path, .. } => {
+            println("${c_crimson(p, "error:")} could not open stdin poller (${path}). Use `bloodbath run` instead.")
+            return 1
+        },
+    }
+    let reg_ok = try {
+        std.sys.Poll.register(mut pl, 0, std.sys.Token { raw: 1 }, std.sys.Interest.of(.Readable))?
+        true
+    } catch {
+        std.sys.IoError { path, .. } => {
+            println("${c_crimson(p, "error:")} could not watch stdin (${path}). Use `bloodbath run` instead.")
+            false
+        },
+    }
+    if !reg_ok {
+        try { std.sys.Poll.close(mut pl)? } catch {
+            std.sys.IoError { path, .. } => std.sys.Stdio.eprintln("warning: poll close failed (${path})"),
+        }
+        return 1
+    }
+
+    let stdin_fd = std.os.from_raw(0)
+    let raw_mode: Option<std.sys.TtyMode> = try { .Some(std.sys.Tty.raw_mode(stdin_fd)?) } catch {
+        std.sys.IoError { .. } => .None,
+    }
+    if raw_mode.is_none() {
+        try { std.sys.Poll.close(mut pl)? } catch {
+            std.sys.IoError { path, .. } => std.sys.Stdio.eprintln("warning: poll close failed (${path})"),
+        }
+        let _raw = std.os.into_raw(move stdin_fd)
+        println("${c_crimson(p, "error:")} could not enable terminal raw mode. Use `bloodbath run` instead.")
+        return 1
+    }
+
+    let exit_code: u8 = 0
+    let lint_strict = false
+    let need_eval = true
+    let running = true
+    let poll_errors: u64 = 0
+    let last_sig = ""
+    let last_passed = false
+    let events = Vec.new<std.sys.PollEvent>()
+    let key_buf = std.bytes.Bytes.with_capacity(8)
+
+    while running {
+        let idx = find_exercise_index(m, st.current) ?? 0
+        let ex = m.exercises[idx].clone()
+        let full_path = std.path.join(root, ex.path)
+
+        if need_eval {
+            last_sig = file_signature(full_path)
+            clear_screen(p)
+            println("${c_crimson(p, "bloodbath")} · checking ${c_bold(p, ex.path)}...")
+            let res = verify_exercise_file(blood_bin, root, ex, VerifyOptions { require_lint: lint_strict })
+            last_passed = res.passed
+            if res.passed {
+                mark_done(mut st, ex.id)
+                save_state_warn(root, st)
+            }
+            clear_screen(p)
+            render_exercise_screen(p, m, st, ex, res, lint_strict)
+            need_eval = false
+        }
+
+        events.clear()
+        let wait_res: Option<u64> = try {
+            .Some(std.sys.Poll.wait(mut pl, mut events, .Some(250_000_000))?)
+        } catch {
+            std.sys.IoError { .. } => .None,
+        }
+        let got_input = match wait_res {
+            .Some(n) => {
+                poll_errors = 0
+                n > 0
+            },
+            .None => {
+                poll_errors = poll_errors + 1
+                if poll_errors >= 3 {
+                    exit_code = 1
+                    running = false
+                }
+                false
+            },
+        }
+        if !running {
+            break
+        }
+
+        if got_input {
+            key_buf.clear()
+            let read_n = try { std.sys.Stdio.read_in_max(mut key_buf, 1)? } catch {
+                std.sys.IoError { .. } => 0,
+            }
+            if read_n == 0 {
+                running = false
+            } else {
+                let b = key_buf.view_of()[0]
+                if b == 'q' || b == 'Q' || b == 3u8 {
+                    running = false
+                } else if b == 'c' || b == 'C' || b == ' ' {
+                    need_eval = true
+                } else if b == 'x' || b == 'X' {
+                    lint_strict = !lint_strict
+                    need_eval = true
+                } else if b == 'h' || b == 'H' {
+                    let count = next_hint_count(mut st, ex.id, ex.hints.len())
+                    save_state_warn(root, st)
+                    render_hints(p, ex, count)
+                } else if b == 's' || b == 'S' {
+                    let sol_path = std.path.join(root, ex.solution)
+                    let sol_text = read_text_opt(sol_path) ?? "Solution file not found: ${ex.solution}"
+                    println("")
+                    println("${c_cyan(p, "Reference solution")} (${ex.solution}):")
+                    println(sol_text)
+                } else if b == 'd' || b == 'D' {
+                    let sol_path = std.path.join(root, ex.solution)
+                    let cur_text = file_signature(full_path)
+                    let sol_text = read_text_opt(sol_path) ?? ""
+                    println("")
+                    render_line_diff(
+                        p,
+                        DiffSide { label: ex.path.clone(), text: cur_text },
+                        DiffSide { label: ex.solution.clone(), text: sol_text },
+                    )
+                } else if b == 'l' || b == 'L' {
+                    println("")
+                    render_list(p, m, st, "")
+                } else if b == 'r' || b == 'R' {
+                    let ok = try { reset_exercise(root, ex, mut st)? } catch {
+                        std.sys.IoError { .. } => false,
+                        std.Malformed { .. } => false,
+                    }
+                    if ok {
+                        save_state_warn(root, st)
+                        need_eval = true
+                    } else {
+                        println(c_yellow(p, "Could not reset `${ex.id}` (missing snapshot in .bloodbath/orig)."))
+                    }
+                } else if b == 'n' || b == 'N' {
+                    if !last_passed && !is_done(st, ex.id) {
+                        println(c_yellow(p, "  Solve `${ex.id}` first (or press `q` and run `bloodbath watch <slug>` to jump)."))
+                    } else {
+                        match next_after(m, st, ex.id) {
+                            .Some(next_id) => {
+                                st.current = next_id
+                                save_state_warn(root, st)
+                                need_eval = true
+                            },
+                            .None => {
+                                clear_screen(p)
+                                println(c_green(p, "ALL ${m.exercises.len()} EXERCISES COMPLETE!"))
+                                println("You have conquered bloodbath — welcome to Blood!")
+                                running = false
+                            },
+                        }
+                    }
+                }
+            }
+        } else {
+            let cur_sig = file_signature(full_path)
+            if cur_sig != last_sig {
+                need_eval = true
+            }
+        }
+    }
+
+    try { std.sys.Poll.close(mut pl)? } catch {
+        std.sys.IoError { path, .. } => std.sys.Stdio.eprintln("warning: poll close failed (${path})"),
+    }
+    if raw_mode is .Some(mode) {
+        try { std.sys.Tty.restore(stdin_fd, mode)? } catch {
+            std.sys.IoError { path, .. } => std.sys.Stdio.eprintln("warning: tty restore failed (${path})"),
+        }
+    }
+    let _raw = std.os.into_raw(move stdin_fd)
+    println("")
+    exit_code
+}

@@ -1,0 +1,39 @@
+namespace lesson
+
+pub fn parse_port_or_default(raw: str, fallback: u64) -> u64 {
+    try {
+        std.num.parse_u64(raw)?
+    } catch {
+        std.Malformed { .. } => fallback,
+        std.Overflow => fallback,
+    }
+}
+
+pub fn clamp_port(port: u64) -> u64 {
+    if port < 1024 {
+        1024
+    } else if port > 65535 {
+        65535
+    } else {
+        port
+    }
+}
+
+pub fn format_endpoint(host: str, port: u64) -> str {
+    "${host}:${port}"
+}
+
+test "parses port with explicit fallback" {
+    assert parse_port_or_default("8080", 3000) == 8080
+    assert parse_port_or_default("not-a-port", 3000) == 3000
+}
+
+test "clamps and formats endpoints cleanly" {
+    let p1 = clamp_port(80)
+    let p2 = clamp_port(90000)
+    let p3 = clamp_port(8443)
+    assert p1 == 1024
+    assert p2 == 65535
+    assert p3 == 8443
+    assert format_endpoint("localhost", p3) == "localhost:8443"
+}

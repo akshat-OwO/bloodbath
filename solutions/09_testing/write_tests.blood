@@ -1,0 +1,19 @@
+namespace lesson
+
+pub fn bulk_total(unit_cents: u64, qty: u64, min_qty: u64, discount_pct: u64) -> u64 requires discount_pct <= 100 {
+    let subtotal = unit_cents * qty
+    if qty >= min_qty {
+        return subtotal - (subtotal * discount_pct) / 100
+    }
+    subtotal
+}
+
+test "applies bulk discount above threshold" {
+    assert bulk_total(100, 3, 10, 20) == 300
+    assert bulk_total(100, 20, 10, 20) == 1600
+}
+
+test "applies bulk discount at exact threshold" {
+    assert bulk_total(100, 10, 10, 20) == 800
+    assert bulk_total(50, 1, 1, 10) == 45
+}

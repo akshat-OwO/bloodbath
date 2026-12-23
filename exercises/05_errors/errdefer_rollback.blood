@@ -1,0 +1,88 @@
+namespace lesson
+
+// Exercise: Failure-only rollback with `errdefer`
+//
+// `errdefer { ... }` runs ONLY when the enclosing scope exits via a failure
+// (`?` or `fail`), and does nothing on normal completion.
+//
+// In `apply_entry`, we speculatively append an entry and update `ledger.balance`
+// before running `verify_commit`. Right now, if `verify_commit` fails, the
+// partial mutations remain in `ledger`!
+//
+// Add an `errdefer` block to restore `ledger.balance` and truncate `ledger.entries`
+// back to `prev_len` ONLY when `apply_entry` fails.
+
+@derive(Copy)
+pub enum LedgerError {
+    EmptyLabel,
+    Overdrawn { after: i64 },
+}
+
+pub struct Ledger {
+    entries: Vec<str>,
+    balance: i64,
+}
+
+pub fn verify_commit(label: str, balance_after: i64) fails { LedgerError } {
+    if label.is_empty() {
+        fail .EmptyLabel
+    }
+    if balance_after < 0 {
+        fail .Overdrawn { after: balance_after }
+    }
+}
+
+pub fn apply_entry(mut ledger: Ledger, label: str, delta: i64) fails { LedgerError } {
+    let prev_len = ledger.entries.len()
+    let prev_balance = ledger.balance
+
+    ledger.entries.push(label.clone())
+    ledger.balance = ledger.balance + delta
+
+    // TODO: register an `errdefer { ... }` that restores `ledger.balance = prev_balance`
+    // and `ledger.entries.truncate(prev_len)` if `verify_commit` fails.
+    let _ = prev_len
+    let _ = prev_balance
+
+    verify_commit(label, ledger.balance)?
+}
+
+test "commits valid ledger entry and keeps state" {
+    let ledger = Ledger { entries: Vec.new<str>(), balance: 100 }
+    apply_entry(mut ledger, "deposit", 50)?
+    apply_entry(mut ledger, "coffee", -10)?
+    assert ledger.balance == 140
+    assert ledger.entries.len() == 2
+    assert ledger.entries[0] == "deposit"
+    assert ledger.entries[1] == "coffee"
+}
+
+test "rolls back partial state on errdefer failure" {
+    let ledger = Ledger { entries: Vec.new<str>(), balance: 25 }
+    apply_entry(mut ledger, "init", 5)?
+    assert ledger.balance == 30
+    assert ledger.entries.len() == 1
+
+    let err_tag = try {
+        apply_entry(mut ledger, "huge_buy", -100)?
+        "ok"
+    } catch {
+        LedgerError.Overdrawn { after } => "overdrawn:${after}",
+        LedgerError.EmptyLabel => "empty",
+    }
+    assert err_tag == "overdrawn:-70"
+    assert ledger.balance == 30
+    assert ledger.entries.len() == 1
+    assert ledger.entries[0] == "init"
+
+    let empty_tag = try {
+        apply_entry(mut ledger, "", 10)?
+        "ok"
+    } catch {
+        LedgerError.EmptyLabel => "empty",
+        LedgerError.Overdrawn { .. } => "overdrawn",
+    }
+    assert empty_tag == "empty"
+    assert ledger.balance == 30
+    assert ledger.entries.len() == 1
+}

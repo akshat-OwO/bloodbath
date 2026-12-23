@@ -1,0 +1,54 @@
+namespace lesson
+
+// Blood has two range forms in `for` loops:
+//   - `0..n`  (exclusive of `n`)
+//   - `1..=n` (inclusive of `n`)
+//
+// For iterative state machines without tail recursion, Blood provides stateful loops:
+//   loop (i: u64 = 0, acc: u64 = 0) {
+//       if i >= n { break acc }
+//       continue(i + 1, acc + i)
+//   }
+//
+// TODO:
+//   1. Fix `sum_inclusive` to include `n` using an inclusive range (`1..=n`).
+//   2. Complete `fib(n)` using the stateful `loop` and `continue(...)` / `break`.
+
+pub fn sum_exclusive(n: u64) -> u64 {
+    let total: u64 = 0
+    for i in 0..n {
+        total = total + i
+    }
+    total
+}
+
+pub fn sum_inclusive(n: u64) -> u64 {
+    let total: u64 = 0
+    for i in 1..n {
+        total = total + i
+    }
+    total
+}
+
+pub fn fib(n: u64) -> u64 {
+    loop (i: u64 = 0, a: u64 = 0, b: u64 = 1) {
+        if i == n {
+            break a
+        }
+        // TODO: advance `i`, shift `a` to `b`, and set new `b` to `a + b`.
+        break 0
+    }
+}
+
+test "distinguishes exclusive and inclusive ranges" {
+    assert sum_exclusive(5) == 10
+    assert sum_inclusive(5) == 15
+    assert sum_inclusive(1) == 1
+}
+
+test "computes fibonacci with stateful loop" {
+    assert fib(0) == 0
+    assert fib(1) == 1
+    assert fib(6) == 8
+    assert fib(10) == 55
+}

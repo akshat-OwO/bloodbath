@@ -1,0 +1,60 @@
+namespace lesson
+
+@derive(Copy, std.Eq)
+pub enum FetchError {
+    MissingUser { id: u64 },
+    Suspended { id: u64 },
+}
+
+@derive(Copy, std.Eq)
+pub struct Profile {
+    score: u64,
+    tier: u64,
+}
+
+pub fn fetch_score(user_id: u64) -> u64 fails { FetchError } {
+    if user_id == 0 {
+        fail FetchError.MissingUser { id: user_id }
+    }
+    user_id * 10
+}
+
+pub fn fetch_tier(user_id: u64) -> u64 fails { FetchError } {
+    if user_id == 99 {
+        fail FetchError.Suspended { id: user_id }
+    }
+    if user_id >= 10 { 3 } else { 1 }
+}
+
+pub fn load_profile(user_id: u64) -> Profile needs { std.tasks.Tasks } fails { FetchError } {
+    let (score, tier) = all {
+        fetch_score(user_id)?,
+        fetch_tier(user_id)?,
+    }
+    Profile { score, tier }
+}
+
+pub fn load_profile_result(user_id: u64) -> Result<Profile, FetchError> needs { std.tasks.Tasks } {
+    try {
+        .Ok(load_profile(user_id)?)
+    } catch {
+        e => .Err(e),
+    }
+}
+
+test "combines score and tier concurrently with all" {
+    provide { std.tasks.Tasks.Deterministic } {
+        let p = load_profile(12)?
+        assert p == Profile { score: 120, tier: 3 }
+        let q = load_profile(4)?
+        assert q == Profile { score: 40, tier: 1 }
+    }
+}
+
+test "propagates typed failures from either all branch" {
+    provide { std.tasks.Tasks.Deterministic } {
+        assert load_profile_result(0) == .Err(FetchError.MissingUser { id: 0 })
+        assert load_profile_result(99) == .Err(FetchError.Suspended { id: 99 })
+        assert load_profile_result(7) == .Ok(Profile { score: 70, tier: 1 })
+    }
+}

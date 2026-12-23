@@ -1,0 +1,31 @@
+namespace lesson
+
+pub fn port_or_default(port: Option<u64>) -> u64 {
+    port ?? 8080
+}
+
+pub fn sum_pair(a: Option<u64>, b: Option<u64>) -> u64 {
+    let .Some(x) = a else { return 0 }
+    let .Some(y) = b else { return 0 }
+    x + y
+}
+
+pub fn double_opt(move n: Option<u64>) -> Option<u64> {
+    n.map { move v => v * 2 }
+}
+
+test "falls back cleanly with double question mark" {
+    assert port_or_default(.Some(3000)) == 3000
+    assert port_or_default(.None) == 8080
+}
+
+test "extracts optional pair with let else" {
+    assert sum_pair(.Some(14), .Some(28)) == 42
+    assert sum_pair(.Some(14), .None) == 0
+    assert sum_pair(.None, .Some(28)) == 0
+}
+
+test "transforms optional value with map" {
+    assert double_opt(.Some(21)) == .Some(42)
+    assert double_opt(.None) == .None
+}

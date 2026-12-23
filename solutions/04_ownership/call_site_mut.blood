@@ -1,0 +1,40 @@
+namespace lesson
+
+@derive(Copy)
+pub struct Counter {
+    value: u64,
+    steps: u64,
+}
+
+pub fn Counter.bump(mut c: Counter, delta: u64) {
+    c.value = c.value + delta
+    c.steps = c.steps + 1
+}
+
+pub fn add_step(mut c: Counter, delta: u64) {
+    c.bump(delta)
+}
+
+pub fn reset(mut c: Counter) {
+    c.value = 0
+    c.steps = 0
+}
+
+pub fn apply_sequence(mut c: Counter) {
+    add_step(mut c, 3)
+    c.bump(7)
+}
+
+test "increments counter in place via free function and method" {
+    let counter = Counter { value: 0, steps: 0 }
+    apply_sequence(mut counter)
+    assert counter.value == 10
+    assert counter.steps == 2
+}
+
+test "resets counter back to zero" {
+    let counter = Counter { value: 42, steps: 5 }
+    reset(mut counter)
+    assert counter.value == 0
+    assert counter.steps == 0
+}

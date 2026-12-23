@@ -1,0 +1,40 @@
+namespace lesson
+
+// Exercise: Lexical views without lifetimes
+//
+// Blood tracks view origins lexically — no `'a` lifetime annotations needed:
+// 1. A view loan ends automatically at its LAST USE. Mutating the lender
+//    while a view into it is still used later triggers `live_view`.
+// 2. A function returning a `view str` declares which parameters the view may
+//    come from using `from { a, b }`.
+//
+// Fix both `longer` (missing `b` in its `from { ... }` ceiling) and
+// `append_after_peek` (end `first`'s last use before mutating `tags`).
+
+pub fn longer(a: str, b: str) -> view str from { a } {
+    if a.len() >= b.len() { a } else { b }
+}
+
+pub fn append_after_peek(mut tags: Vec<str>, extra: str) -> u64 {
+    let first = tags[0]
+    // BUG: `tags` is mutated while `first` is still live because `first` is read below.
+    tags.push(extra.clone())
+    first.len() + tags.len()
+}
+
+test "returns longer string as a lexical view" {
+    let short_name = "oak"
+    let long_name = "redwood"
+    let chosen: view str = longer(short_name, long_name)
+    assert chosen == "redwood"
+    assert longer("birch", "ash") == "birch"
+}
+
+test "ends lexical view before mutating lender" {
+    let tags = Vec.new<str>()
+    tags.push("blood")
+    let score = append_after_peek(mut tags, "views")
+    assert score == 7
+    assert tags.len() == 2
+    assert tags[1] == "views"
+}

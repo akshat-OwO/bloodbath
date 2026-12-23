@@ -1,0 +1,57 @@
+namespace lesson
+
+// `Vec<T>` is in the prelude:
+//   - `.len()`, `.push(move x)`, `.pop()` (fails `{ NotFound }`), `.get_view(i)` -> `Option<view T>`
+//   - Three loop modes:
+//       `for x in xs`       (borrow)
+//       `for x in mut xs`   (mutate in place)
+//       `for x in move xs`  (consume the Vec)
+//
+// TODO:
+//   1. Implement `push_and_peek_last`: push `extra` onto `nums`, then return
+//      the last element using `nums.get_view(nums.len() - 1)` and `.to_owned()`
+//      (fallback `0`).
+//   2. Implement `scale_in_place`: multiply every element of `mut nums` by `factor`
+//      using `for x in mut nums`.
+//   3. Implement `drain_total`: consume `move nums` with `for x in move nums`
+//      and return the sum of its elements.
+//   4. Implement `pop_or_zero`: call `nums.pop()` with `?? 0` to safely pop.
+
+pub fn push_and_peek_last(mut nums: Vec<u64>, extra: u64) -> u64 {
+    let _ = extra
+    let _ = nums.len()
+    0
+}
+
+pub fn scale_in_place(mut nums: Vec<u64>, factor: u64) {
+    let _ = nums.len()
+    let _ = factor
+}
+
+pub fn drain_total(move nums: Vec<u64>) -> u64 {
+    let _ = nums
+    0
+}
+
+pub fn pop_or_zero(mut nums: Vec<u64>) -> u64 {
+    let _ = nums.len()
+    0
+}
+
+test "pushes pops and inspects with get_view" {
+    let xs: Vec<u64> = [10, 20]
+    assert push_and_peek_last(mut xs, 30) == 30
+    assert xs.len() == 3
+    assert pop_or_zero(mut xs) == 30
+    assert xs.len() == 2
+
+    let empty = Vec.new<u64>()
+    assert pop_or_zero(mut empty) == 0
+}
+
+test "scales elements in place and consumes vec" {
+    let xs: Vec<u64> = [2, 4, 6]
+    scale_in_place(mut xs, 3)
+    assert xs == [6, 12, 18]
+    assert drain_total(move xs) == 36
+}

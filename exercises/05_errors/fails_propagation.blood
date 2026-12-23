@@ -1,0 +1,74 @@
+namespace lesson
+
+// Exercise: Typed `fails` declarations and `?` propagation
+//
+// Functions that can fail declare their error types in `fails { ... }` after
+// the return type. Callers either propagate with `?` (and declare the error in
+// their own `fails { ... }`) or handle it with `try`/`catch` or `??`.
+//
+// Fix `build_endpoint` so it declares `fails { PortError }` and propagates
+// `parse_port(port_text)?`, and fix `parse_port` to fail with `.OutOfRange`.
+
+@derive(Copy)
+pub enum PortError {
+    Empty,
+    NotANumber,
+    OutOfRange { port: u64 },
+}
+
+pub fn parse_port(raw: str) -> u64 fails { PortError } {
+    if raw.is_empty() {
+        fail .Empty
+    }
+    let port = try {
+        std.num.parse_u64(raw)?
+    } catch {
+        std.Malformed { .. } | std.Overflow { .. } => fail .NotANumber,
+    }
+    if port == 0 || port > 65535 {
+        fail .OutOfRange { port }
+    }
+    port
+}
+
+// BUG: calls `parse_port` without declaring `fails { PortError }` (`unhandled_failure`).
+pub fn build_endpoint(host: str, port_text: str) -> str {
+    let port = parse_port(port_text)?
+    "${host}:${port}"
+}
+
+test "parses valid port and builds endpoint" {
+    let ep = build_endpoint("localhost", "8080")?
+    assert ep == "localhost:8080"
+    assert parse_port("443")? == 443
+}
+
+test "reports typed port errors on bad input" {
+    let empty_err = try {
+        let _ = parse_port("")?
+        "ok"
+    } catch {
+        PortError.Empty => "empty",
+        PortError.NotANumber => "nan",
+        PortError.OutOfRange { .. } => "range",
+    }
+    assert empty_err == "empty"
+
+    let nan_err = try {
+        let _ = build_endpoint("api", "abc")?
+        "ok"
+    } catch {
+        PortError.Empty => "empty",
+        PortError.NotANumber => "nan",
+        PortError.OutOfRange { .. } => "range",
+    }
+    assert nan_err == "nan"
+
+    let range_port: u64 = try {
+        parse_port("70000")?
+    } catch {
+        PortError.OutOfRange { port } => port,
+        PortError.Empty | PortError.NotANumber => 0,
+    }
+    assert range_port == 70000
+}

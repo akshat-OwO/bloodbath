@@ -1,0 +1,44 @@
+namespace lesson
+
+pub linear struct Ticket {
+    id: u64,
+}
+
+pub fn Ticket.issue(id: u64) -> Ticket {
+    Ticket { id }
+}
+
+pub fn Ticket.redeem(move t: Ticket) -> u64 {
+    let Ticket { id } = move t
+    id
+}
+
+pub fn swap_pair<A: ?Discard, B: ?Discard>(move a: A, move b: B) -> (B, A) {
+    (move b, move a)
+}
+
+pub fn consume_with<T: ?Discard, R>(move value: T, f: (move T) -> R) -> R {
+    f(move value)
+}
+
+test "swaps a linear Ticket with a regular value" {
+    let ticket = Ticket.issue(77)
+    let swapped = swap_pair(move ticket, "vip")
+    let (label, moved_ticket) = move swapped
+    assert label == "vip"
+    assert Ticket.redeem(move moved_ticket) == 77
+}
+
+test "consumes a linear Ticket through a generic callback" {
+    let ticket = Ticket.issue(404)
+    let id = consume_with(move ticket) { move t => Ticket.redeem(move t) }
+    assert id == 404
+}
+
+test "still works on ordinary Discard types" {
+    let pair = swap_pair(10u64, "ten")
+    assert pair.0 == "ten"
+    assert pair.1 == 10u64
+    let doubled = consume_with(21u64) { move n => n * 2 }
+    assert doubled == 42u64
+}

@@ -1,0 +1,29 @@
+namespace lesson
+
+pub fn longer(a: str, b: str) -> view str from { a, b } {
+    if a.len() >= b.len() { a } else { b }
+}
+
+pub fn append_after_peek(mut tags: Vec<str>, extra: str) -> u64 {
+    let first = tags[0]
+    let first_len = first.len()
+    tags.push(extra.clone())
+    first_len + tags.len()
+}
+
+test "returns longer string as a lexical view" {
+    let short_name = "oak"
+    let long_name = "redwood"
+    let chosen: view str = longer(short_name, long_name)
+    assert chosen == "redwood"
+    assert longer("birch", "ash") == "birch"
+}
+
+test "ends lexical view before mutating lender" {
+    let tags = Vec.new<str>()
+    tags.push("blood")
+    let score = append_after_peek(mut tags, "views")
+    assert score == 7
+    assert tags.len() == 2
+    assert tags[1] == "views"
+}

@@ -1,0 +1,9 @@
+namespace lesson
+
+pub fn welcome(name: str) -> str {
+    "Welcome to ${name}!"
+}
+
+test "welcomes you to bloodbath" {
+    assert welcome("bloodbath") == "Welcome to bloodbath!"
+}
