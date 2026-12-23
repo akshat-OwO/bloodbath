@@ -95,6 +95,12 @@ test "progress state roundtrips and resets in MemFs" {
 
 test "progress bar renders expected width" {
     assert progress_bar(0, 10, 10) == "[----------]"
+    assert progress_bar(1, 46, 24) == "[#-----------------------]"
     assert progress_bar(5, 10, 10) == "[#####-----]"
     assert progress_bar(10, 10, 10) == "[##########]"
+}
+
+test "normalizes newlines to CRLF for raw tty mode" {
+    assert normalize_tty_newlines("a\nb\n") == "a\r\nb\r\n"
+    assert normalize_tty_newlines("a\r\nb\n") == "a\r\nb\r\n"
 }
